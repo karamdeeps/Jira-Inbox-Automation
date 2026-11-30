@@ -1,0 +1,12 @@
+# runtime data: Jira comments, production log lines, PR review logs (never commit)
+data/
+# local secrets and settings (commit only the *.example files)
+credentials
+env
+.env
+*.env
+!*.example
+# python
+__pycache__/
+*.pyc
+*.bak*

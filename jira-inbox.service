@@ -1,0 +1,17 @@
+# systemd user unit. Install:
+#   mkdir -p ~/.config/systemd/user && cp jira-inbox.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now jira-inbox
+# Edit ExecStart if the folder or Python (3.11+) is elsewhere. %h is your home directory.
+[Unit]
+Description=Jira Attention Inbox (http://127.0.0.1:8765)
+After=network-online.target
+
+[Service]
+# Optional settings file, see env.example (INBOX_ALLOWED_HOSTS for tailscale serve, port, intervals).
+EnvironmentFile=-%h/.config/jira-inbox/env
+ExecStart=/usr/bin/python3 %h/tools/jira-inbox/inbox.py
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,32 @@
+{
+  "_comment": "PR review loop settings. start.sh copies this to ~/.claude/pr-review/config.json the first time; edit that copy. Keys starting with _ are notes.",
+  "bitbucket": {
+    "workspace": "your-workspace",
+    "repos": ["your-repo", "another-repo"],
+    "_repos": "Repo slugs to watch. A PR is reviewed when you are a reviewer on it (explicit or default reviewer) and have not approved it yet."
+  },
+  "review": {
+    "lookback_hours": 24,
+    "auto_post_comment": true,
+    "auto_approve": true,
+    "approve_only_when_clean": true,
+    "clean_means": "zero blocker and zero major findings open on the whole PR; minors and nits are fine",
+    "comment_signature": "_Automated review by Claude Code_",
+    "reviewer_agent": "pr-review-toolkit:code-reviewer",
+    "_reviewer_agent": "Agent used for the review itself. If that plugin is not installed, pr-reviewer reviews directly against its own rubric.",
+    "use_chrome": false,
+    "_use_chrome": "true adds --chrome to each session, for a /review-prs you customised to read a web page (for example a chat channel) in Chrome.",
+    "workdir": "",
+    "_workdir": "Folder the sessions start in. Put local clones of the repos under it so reviews can read whole files and fetch PR branches. Empty: ~/Projects if it exists, else your home folder."
+  },
+  "slack_fallback": {
+    "enabled": false,
+    "_enabled": "true: after each run, DM every PR author their verdicts. Needs the Slack plugin connected in Claude Code.",
+    "dm_user_id": "",
+    "_dm_user_id": "Your own Slack member id (U...). You get a DM only when an author cannot be told, or a send fails.",
+    "author_slack_ids": {
+      "_comment": "Exact Bitbucket display name -> Slack member id. Authors not listed get no DM.",
+      "Example Author": "U00000000"
+    }
+  }
+}

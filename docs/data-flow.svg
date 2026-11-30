@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="300" viewBox="0 0 760 300" font-family="Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="14">
+  <title>Jira Inbox data flow</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 10 5 0 10z" fill="#3f484a"/>
+    </marker>
+  </defs>
+  <rect width="760" height="300" rx="12" fill="#f5fafa"/>
+  <g fill="#ffffff" stroke="#6f797a" stroke-width="1.5">
+    <rect x="24" y="36" width="190" height="52" rx="10"/>
+    <rect x="24" y="124" width="190" height="52" rx="10"/>
+    <rect x="24" y="212" width="190" height="52" rx="10"/>
+  </g>
+  <g fill="#161d1e" text-anchor="middle">
+    <text x="119" y="60" font-weight="600">Jira Cloud</text>
+    <text x="119" y="78" font-size="12" fill="#3f484a">comments, tickets, files</text>
+    <text x="119" y="148" font-weight="600">Slack</text>
+    <text x="119" y="166" font-size="12" fill="#3f484a">log + k8s alert channels</text>
+    <text x="119" y="236" font-weight="600">Papertrail / SolarWinds</text>
+    <text x="119" y="254" font-size="12" fill="#3f484a">error log lines</text>
+  </g>
+  <rect x="300" y="96" width="190" height="108" rx="12" fill="#b9ecf3" stroke="#0e4d57" stroke-width="1.5"/>
+  <g text-anchor="middle" fill="#002025">
+    <text x="395" y="128" font-weight="700">inbox.py</text>
+    <text x="395" y="148" font-size="12">sweeps: Jira 10 min,</text>
+    <text x="395" y="164" font-size="12">logs and clusters 10 min</text>
+    <text x="395" y="186" font-size="12">holds all tokens</text>
+  </g>
+  <rect x="300" y="236" width="190" height="44" rx="10" fill="#ffffff" stroke="#6f797a" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="395" y="263" text-anchor="middle" fill="#161d1e">data/state.json</text>
+  <rect x="570" y="96" width="166" height="108" rx="12" fill="#ffffff" stroke="#6f797a" stroke-width="1.5"/>
+  <g text-anchor="middle" fill="#161d1e">
+    <text x="653" y="134" font-weight="600">Browser</text>
+    <text x="653" y="154" font-size="12" fill="#3f484a">127.0.0.1:8765</text>
+    <text x="653" y="172" font-size="12" fill="#3f484a">refreshes every 30 s</text>
+  </g>
+  <g stroke="#3f484a" stroke-width="1.5" fill="none" marker-end="url(#a)">
+    <path d="M214 62 C260 62 260 120 298 128"/>
+    <path d="M214 150 L298 150"/>
+    <path d="M214 238 C260 238 260 180 298 172"/>
+    <path d="M490 150 L568 150" marker-start="url(#a)"/>
+    <path d="M395 204 L395 234" marker-start="url(#a)"/>
+  </g>
+  <text x="529" y="140" text-anchor="middle" font-size="12" fill="#3f484a">JSON API</text>
+</svg>

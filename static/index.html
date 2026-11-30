@@ -1,0 +1,1549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Jira Inbox</title>
+<link rel="icon" id="favicon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400..700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="/purify.min.js"></script>
+<style>
+/* Material 3 colour roles, seeded from the brand: petrol primary, marigold tertiary (the signal). */
+:root{
+  --primary:#0e4d57;--on-primary:#fff;--primary-container:#b9ecf3;--on-primary-container:#002025;
+  --secondary-container:#cde7eb;--on-secondary-container:#051f23;
+  --tertiary:#7a5900;--signal:#f2b01e;--on-signal:#2b1f00;--tertiary-container:#ffe2a6;--on-tertiary-container:#261a00;
+  --q:#6a4c9c;--q-container:#ecdcff;--on-q-container:#25005a;
+  --fyi:#5b7a70;--fyi-container:#d6eae1;--on-fyi-container:#0f1f1a;
+  --ok:#2e6b45;--ok-container:#c4efd0;--on-ok-container:#00210e;
+  --error:#ba1a1a;--error-container:#ffdad6;--on-error-container:#410002;
+  --info:#2f6fa8;
+  --surface:#f5fafa;--sc-lowest:#fff;--sc-low:#eff5f5;--sc:#e9efef;--sc-high:#e3e9e9;--sc-highest:#dde4e4;
+  --on-surface:#161d1e;--on-surface-variant:#3f484a;--outline:#6f797a;--outline-variant:#bfc8ca;
+  --inverse-surface:#2b3132;--inverse-on-surface:#ecf2f2;--inverse-primary:#82d3df;
+  --shadow:9,30,34;
+  --e1:0 1px 2px rgba(var(--shadow),.24),0 1px 3px 1px rgba(var(--shadow),.10);
+  --e2:0 1px 2px rgba(var(--shadow),.24),0 2px 6px 2px rgba(var(--shadow),.12);
+  --e3:0 1px 3px rgba(var(--shadow),.24),0 4px 10px 3px rgba(var(--shadow),.14);
+  /* M3 motion tokens */
+  --ease:cubic-bezier(.2,0,0,1);--ease-decel:cubic-bezier(.05,.7,.1,1);--ease-accel:cubic-bezier(.3,0,.8,.15);
+  --d-short:150ms;--d-med:300ms;--d-long:450ms;--rise:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --primary:#82d3df;--on-primary:#00363d;--primary-container:#004f58;--on-primary-container:#a6eef8;
+  --secondary-container:#334b4f;--on-secondary-container:#cde7eb;
+  --tertiary:#f5c04e;--signal:#f5bb3a;--on-signal:#2b1f00;--tertiary-container:#5a4300;--on-tertiary-container:#ffe2a6;
+  --q:#d4bbff;--q-container:#4b3778;--on-q-container:#ecdcff;
+  --fyi:#a3c9bb;--fyi-container:#2b4840;--on-fyi-container:#c6e9dc;
+  --ok:#a6d4b4;--ok-container:#13512f;--on-ok-container:#c4efd0;
+  --error:#ffb4ab;--error-container:#93000a;--on-error-container:#ffdad6;
+  --info:#82bbea;
+  --surface:#0e1415;--sc-lowest:#090f10;--sc-low:#161d1e;--sc:#1a2122;--sc-high:#252b2c;--sc-highest:#2f3637;
+  --on-surface:#dee3e4;--on-surface-variant:#bfc8ca;--outline:#899294;--outline-variant:#3f484a;
+  --inverse-surface:#dee3e4;--inverse-on-surface:#2b3132;--inverse-primary:#0e5d69;
+  --shadow:0,0,0;
+}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{scrollbar-color:var(--outline-variant) transparent;accent-color:var(--primary)}
+body{background:var(--sc);color:var(--on-surface);font:400 15px/1.5 "Roboto Flex",Roboto,system-ui,Ubuntu,sans-serif;font-optical-sizing:auto;display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+a{color:var(--primary);text-underline-offset:.18em}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+::selection{background:var(--tertiary-container);color:var(--on-tertiary-container)}
+textarea,input{caret-color:var(--primary)}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg{flex:none}
+kbd{font:600 11px/1 inherit;border:1px solid currentColor;border-radius:4px;padding:2px 4px;opacity:.7}
+.count,.age,.key{font-variant-numeric:tabular-nums}
+.spacer{flex:1}
+.narrow,.m-back{display:none}
+.kp-legend{margin:0 16px 10px;padding:10px 12px;border-radius:12px;background:var(--sc);font-size:13px;line-height:18px;white-space:pre-line;color:var(--on-surface-variant)}
+
+/* ---------- state layers + ripple (M3 interaction states) ---------- */
+.sl{position:relative;overflow:hidden;isolation:isolate}
+.sl::after{content:"";position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:0;pointer-events:none;transition:opacity var(--d-short) var(--ease);z-index:-1}
+.sl:hover::after{opacity:.08}
+.sl:focus-visible::after,.sl:active::after{opacity:.12}
+.ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.14;transform:scale(0);pointer-events:none;animation:ripple 520ms var(--ease-decel) forwards;z-index:-1}
+@keyframes ripple{to{transform:scale(1);opacity:0}}
+
+/* ---------- top app bar ---------- */
+header{display:flex;align-items:center;gap:24px;padding:8px 16px;min-height:64px;flex-wrap:wrap;position:relative}
+.brand{display:flex;align-items:center;gap:12px;font-size:22px;line-height:28px;font-weight:500;letter-spacing:0;padding-right:8px}
+.brand svg{border-radius:10px;box-shadow:var(--e1)}
+nav{display:flex;gap:4px}
+nav button{height:40px;border:0;background:none;border-radius:20px;padding:0 16px 0 12px;display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px;letter-spacing:.1px;color:var(--on-surface-variant)}
+nav button::before{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--secondary-container);transform:scaleX(.4);opacity:0;transition:transform var(--d-long) var(--ease),opacity var(--d-short) var(--ease);z-index:-1}
+nav button.on{color:var(--on-secondary-container);font-weight:600}
+nav button.on::before{transform:none;opacity:1}
+.count{min-width:22px;height:20px;padding:0 7px;border-radius:10px;background:var(--sc-highest);color:var(--on-surface-variant);font-size:12px;font-weight:600;display:inline-grid;place-items:center;transition:background-color var(--d-med) var(--ease),color var(--d-med) var(--ease)}
+.count.hot{background:var(--signal);color:var(--on-signal)}
+.count.pop{animation:pop 600ms var(--ease-decel)}
+@keyframes pop{0%{transform:scale(1)}35%{transform:scale(1.35)}100%{transform:scale(1)}}
+.bar-meta{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--on-surface-variant);flex-wrap:wrap;flex-basis:100%}  /* chips get their own row under the tabs */
+.bar-status{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--on-surface-variant)}
+.bar-status b{color:var(--on-surface);font-weight:500}
+.bar-meta .pop-body{right:auto;left:0;transform-origin:top left}  /* chips sit on the left now, so their drop-downs open rightwards */
+.bar-meta b{color:var(--on-surface);font-weight:500}
+.chip{display:inline-flex;align-items:center;gap:8px;height:32px;border:1px solid var(--outline-variant);border-radius:8px;padding:0 12px 0 8px;background:var(--sc-lowest);color:var(--on-surface);font-size:14px;font-weight:500}
+.chip svg{color:var(--primary)}
+a.chip{text-decoration:none}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:none;color:var(--on-surface-variant);display:grid;place-items:center}
+.icon-btn.busy svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* indeterminate linear progress while a sweep runs */
+.progress{position:absolute;left:0;right:0;bottom:0;height:3px;overflow:hidden;background:var(--secondary-container);opacity:0;transition:opacity var(--d-med) var(--ease)}
+.progress.on{opacity:1}
+.progress i{position:absolute;inset:0;background:var(--primary);transform-origin:left;animation:indet 1.6s var(--ease) infinite}
+/* tab switch: a thin bar pinned to the top of the screen, visible even when the header has scrolled away */
+.tab-load{position:fixed;top:0;left:0;right:0;height:3px;z-index:60;overflow:hidden;pointer-events:none;opacity:0;transition:opacity var(--d-med) var(--ease)}
+.tab-load.on{opacity:1}
+.tab-load i{position:absolute;inset:0;background:var(--primary);transform-origin:left;animation:indet 1.2s var(--ease) infinite}
+.skel-row{padding:14px 16px;border-bottom:1px solid var(--outline-variant)}
+.skel-row .skel{margin:0 0 8px}
+@keyframes indet{0%{transform:translateX(-100%) scaleX(.4)}60%{transform:translateX(60%) scaleX(.5)}100%{transform:translateX(100%) scaleX(.3)}}
+
+/* menu / popover surfaces */
+.pop{position:relative}
+.pop-body,.mentions{background:var(--sc-low);color:var(--on-surface);box-shadow:var(--e2);visibility:hidden;opacity:0;transform:translateY(-6px) scale(.97);transform-origin:top right;transition:opacity var(--d-short) var(--ease-accel),transform var(--d-short) var(--ease-accel),visibility 0s var(--d-short)}
+.pop-body.open,.mentions.open{visibility:visible;opacity:1;transform:none;transition:opacity var(--d-med) var(--ease-decel),transform var(--d-long) var(--ease-decel),visibility 0s}
+.pop-body{position:absolute;right:0;top:calc(100% + 8px);z-index:30;border-radius:28px;padding:24px;width:340px;box-shadow:var(--e3)}
+.pop-body h4{margin:0 0 8px;font-size:22px;line-height:28px;font-weight:400}
+.pop-body p{margin:0 0 16px;color:var(--on-surface-variant);font-size:14px;line-height:20px}
+.pop-body input{width:100%;height:56px;padding:0 16px;border:1px solid var(--outline);border-radius:4px;background:transparent}
+.pop-body input:focus{outline:0;border:2px solid var(--primary);padding:0 15px}
+.pop-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.pop-row.end{justify-content:flex-end;margin-top:20px}
+.banner{background:var(--error-container);color:var(--on-error-container);margin:0 8px 8px;border-radius:12px;padding:12px 16px;font-size:14px;font-weight:500}
+
+/* ---------- buttons (M3 filled / tonal / outlined / text) ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;border-radius:20px;padding:0 24px;font-weight:500;font-size:14px;letter-spacing:.1px;border:1px solid var(--outline-variant);background:none;color:var(--primary);text-decoration:none;white-space:nowrap;transition:box-shadow var(--d-short) var(--ease)}
+.btn:has(svg){padding-left:16px}
+.btn.filled{background:var(--primary);border-color:transparent;color:var(--on-primary)}
+.btn.filled:hover{box-shadow:var(--e1)}
+.btn.signal{background:var(--signal);border-color:transparent;color:var(--on-signal)}
+.btn.signal:hover{box-shadow:var(--e1)}
+.btn.tonal{background:var(--secondary-container);border-color:transparent;color:var(--on-secondary-container)}
+.btn.text{border-color:transparent;padding:0 12px}
+.btn.sm{height:32px;padding:0 14px;font-size:13px;border-radius:8px;color:var(--on-surface-variant)}
+.btn.sm:has(svg){padding-left:10px}
+.btn:disabled{opacity:.38;cursor:default;box-shadow:none}
+
+/* ---------- signal marks ---------- */
+.mark{width:14px;height:14px;border-radius:50%;flex:none;display:inline-grid;place-items:center}
+.mark.mention{background:var(--signal);box-shadow:0 0 0 3px var(--tertiary-container)}
+.mark.q{background:var(--q);color:var(--sc-lowest)}
+.mark.fyi{border:2px solid var(--fyi)}
+.mark.hist{background:var(--ok);color:var(--sc-lowest)}
+
+.av{width:32px;height:32px;border-radius:50%;flex:none;object-fit:cover;display:inline-grid;place-items:center;font-size:12px;font-weight:600;color:#fff}
+.av.sm{width:24px;height:24px;font-size:10px}
+.av.lg{width:40px;height:40px;font-size:15px}
+
+/* ---------- layout: three sheets on the tinted canvas ---------- */
+main{flex:1;display:grid;grid-template-columns:380px minmax(440px,1fr) minmax(420px,1fr);gap:8px;padding:0 8px 8px;min-height:0}
+.pane{min-height:0;overflow:auto;background:var(--sc-lowest);border-radius:16px}
+
+/* list */
+.list-head{position:sticky;top:0;z-index:2;background:var(--sc-lowest);padding:16px 16px 8px}
+.list-title{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:16px;line-height:24px;font-weight:600;padding:0 8px}
+.legend{display:flex;gap:16px;font-size:12px;line-height:16px;font-weight:500;letter-spacing:.3px;color:var(--on-surface-variant);padding:2px 8px 4px;flex-wrap:wrap}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend .mark{width:10px;height:10px}
+.legend .mark.mention{box-shadow:none}
+.search{display:flex;align-items:center;gap:12px;background:var(--sc-high);border-radius:28px;padding:0 16px;height:56px;margin-bottom:12px;color:var(--on-surface-variant);transition:background-color var(--d-short) var(--ease),box-shadow var(--d-short) var(--ease)}
+.search:focus-within{background:var(--sc-lowest);box-shadow:var(--e2)}
+.search input{flex:1;border:0;outline:0;background:none;min-width:0;font-size:16px;color:var(--on-surface)}
+.rows{padding:0 8px 8px;display:flex;flex-direction:column;gap:2px}
+.row{display:flex;gap:14px;width:100%;text-align:left;border:0;background:none;padding:12px 16px;border-radius:16px;color:var(--on-surface);transition:background-color var(--d-med) var(--ease)}
+.row.sel{background:var(--secondary-container);color:var(--on-secondary-container)}
+.row.acked{opacity:.55}
+.row .mark{margin-top:5px}
+.row-main{min-width:0;flex:1}
+.row-top{display:flex;align-items:baseline;gap:8px;font-size:12px;line-height:16px;font-weight:500;letter-spacing:.3px;color:var(--on-surface-variant)}
+.row.sel .row-top{color:inherit}
+.row-top .key{font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src-b{flex:none;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.2px;padding:0 6px;border-radius:6px;align-self:center}
+.src-b.slack{background:var(--q-container);color:var(--on-q-container)}
+.src-b.papertrail{background:var(--secondary-container);color:var(--on-secondary-container)}
+.row-top .age{margin-left:auto;white-space:nowrap}
+.row-sum{font-weight:600;font-size:15px;line-height:20px;margin:3px 0 2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row-snip{font-size:14px;line-height:20px;color:var(--on-surface-variant);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row.sel .row-snip{color:inherit;opacity:.85}
+.row-snip b{color:var(--on-surface);font-weight:500}
+.row.sel .row-snip b{color:inherit}
+.tag{display:inline-flex;align-items:center;gap:6px;min-height:24px;font-size:12px;font-weight:500;letter-spacing:.3px;border-radius:8px;padding:3px 10px;line-height:18px;margin-top:8px;margin-right:4px;background:var(--sc-high);color:var(--on-surface-variant)}
+.tag.ok{background:var(--ok-container);color:var(--on-ok-container)}
+.tag.sage{background:var(--fyi-container);color:var(--on-fyi-container)}
+.tag.signal{background:var(--tertiary-container);color:var(--on-tertiary-container)}
+.empty{padding:56px 28px;color:var(--on-surface-variant);max-width:340px;margin:0 auto;text-align:center}
+.empty svg{box-shadow:var(--e1);border-radius:12px}
+.empty h2{font-size:22px;line-height:28px;font-weight:500;color:var(--on-surface);margin:20px 0 8px}
+mark{background:var(--tertiary-container);color:var(--on-tertiary-container);border-radius:3px;padding:0 1px}
+
+/* middle */
+.mid{padding:24px 28px 28px;display:flex;flex-direction:column;gap:20px}
+.ticket .keyline{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--on-surface-variant)}
+.ticket .keyline a.key{font-weight:600;text-decoration:none}
+.ticket h1{font-size:24px;line-height:32px;font-weight:500;margin:8px 0 12px;max-width:36ch;text-wrap:balance}
+.facts{display:flex;flex-wrap:wrap;gap:8px}
+.facts>span{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 12px 0 8px;border-radius:8px;border:1px solid var(--outline-variant);font-size:13px;font-weight:500;color:var(--on-surface-variant)}
+.facts b{color:var(--on-surface);font-weight:600}
+.facts .av{margin-left:-4px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--outline);margin-left:4px}
+.dot.indeterminate{background:var(--info)}.dot.done{background:var(--ok)}.dot.high{background:var(--error)}.dot.medium{background:var(--signal)}
+
+/* the ask: the one loud element, an M3 filled card */
+.ask{background:var(--tertiary-container);color:var(--on-tertiary-container);border-radius:24px;padding:20px 24px 24px}
+.ask.q{background:var(--q-container);color:var(--on-q-container)}
+.ask.fyi{background:var(--fyi-container);color:var(--on-fyi-container)}
+.ask-who{display:flex;align-items:center;gap:12px;font-size:14px}
+.ask-who b{font-size:16px;font-weight:600}
+.ask-who .when{opacity:.8}
+.ask-who .mark{margin-left:auto;align-self:flex-start}
+.ask-body{font-size:18px;line-height:28px;margin-top:14px;max-height:34vh;overflow:auto;max-width:62ch}
+.ask .rich a{color:inherit;font-weight:600}
+.ask .rich .user-hover,.ask .rich a[data-mention-id]{background:rgba(255,255,255,.55);color:inherit}
+
+.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:14px;color:var(--on-surface-variant)}
+.reply{position:relative;background:var(--sc-low);border-radius:16px;transition:background-color var(--d-short) var(--ease),box-shadow var(--d-med) var(--ease)}
+.reply:focus-within{background:var(--sc-lowest);box-shadow:0 0 0 2px var(--primary),var(--e2)}
+.reply textarea{display:block;width:100%;min-height:118px;resize:vertical;border:0;border-radius:16px 16px 0 0;padding:16px;background:transparent;font-size:15px;line-height:22px;outline:none}
+.reply-f{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;font-size:12px;letter-spacing:.3px;color:var(--on-surface-variant)}
+.mentions{position:absolute;left:12px;right:12px;top:calc(100% - 52px);z-index:10;border-radius:8px;max-height:280px;overflow:auto;padding:8px 0;transform-origin:top left}
+.mentions button{display:flex;align-items:center;gap:12px;width:100%;height:48px;border:0;background:none;padding:0 16px;text-align:left;font-size:14px}
+.mentions button.on{background:var(--secondary-container);color:var(--on-secondary-container)}
+
+/* right: description + timeline */
+.ctx{padding:24px 28px 28px}
+.ctx h2{font-size:16px;line-height:24px;font-weight:600;margin:0 0 10px}
+.ctx h2 small{font-weight:400;color:var(--on-surface-variant);font-size:14px;margin-left:6px}
+.desc{margin-bottom:28px;color:var(--on-surface-variant);max-width:72ch}
+.att{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:-12px 0 28px;max-width:72ch}
+.att-i{position:relative;border:1px solid var(--outline-variant);border-radius:12px;background:var(--sc-lowest);overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.att-p{display:flex;align-items:center;justify-content:center;height:96px;background:var(--sc);border:0;padding:0;color:var(--on-surface-variant);cursor:pointer;font:inherit;text-decoration:none;position:relative}
+.att-p img{width:100%;height:100%;object-fit:cover;object-position:top left;transition:transform var(--d-med) var(--ease)}
+.att-p:hover img{transform:scale(1.04)}
+.att-p .ext{font:600 12px/1 "Roboto Mono",monospace;letter-spacing:.04em;background:var(--sc-lowest);border:1px solid var(--outline-variant);border-radius:6px;padding:6px 8px}
+.att-m{display:flex;align-items:center;gap:4px;padding:6px 4px 6px 10px;min-height:44px}
+.att-m div{min-width:0;flex:1;font-size:12.5px;line-height:1.3}
+.att-m b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--on-surface)}
+.att-m small{color:var(--on-surface-variant)}
+.ibtn{flex:none;width:36px;height:36px;border-radius:18px;display:inline-grid;place-items:center;color:var(--on-surface-variant);background:none;border:0;cursor:pointer;position:relative;overflow:hidden;text-decoration:none}
+.rich img[src*="/api/attachment/"]{cursor:zoom-in}
+/* image preview */
+.lb{border:0;padding:0;margin:0;width:100vw;height:100vh;max-width:none;max-height:none;background:transparent;color:#eef3f3}
+.lb::backdrop{background:rgba(6,12,13,.94);opacity:0;transition:opacity var(--d-med) var(--ease),overlay var(--d-med) allow-discrete,display var(--d-med) allow-discrete}
+.lb[open]::backdrop{opacity:1}
+@starting-style{.lb[open]::backdrop{opacity:0}}
+.lb-in{display:grid;grid-template-rows:auto 1fr;height:100%}
+.lb-bar{display:flex;align-items:center;gap:8px;padding:10px 12px 10px 20px;background:rgba(0,0,0,.55)}
+.lb-bar b{font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.lb-bar small{color:#b9c4c6;font-size:13px;white-space:nowrap}
+.lb-bar .btn{color:#eef3f3;border-color:rgba(255,255,255,.35)}
+.lb .ibtn{color:#eef3f3}
+.lb-stage{position:relative;display:grid;place-items:center;min-height:0;padding:8px 64px 32px}
+.lb-stage img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5);transition:opacity var(--d-short) var(--ease),transform var(--d-med) var(--ease-decel)}
+.lb-stage img.loading{opacity:0;transform:scale(.97)}
+.lb-nav{position:absolute;top:50%;translate:0 -50%;width:48px;height:48px;border-radius:24px;background:rgba(255,255,255,.12)}
+.lb-nav.prev{left:12px}.lb-nav.next{right:12px}
+.lb-nav[hidden]{display:none}
+.timeline{list-style:none;margin:0;padding:0;position:relative}
+.timeline::before{content:"";position:absolute;left:15px;top:8px;bottom:8px;width:2px;border-radius:1px;background:var(--outline-variant)}
+.tl{position:relative;padding:0 0 22px 48px}
+.tl .av{position:absolute;left:0;top:0;box-shadow:0 0 0 4px var(--sc-lowest)}
+.tl-h{font-size:13px;color:var(--on-surface-variant);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-height:24px}
+.tl-h b{color:var(--on-surface);font-size:14px;font-weight:600}
+.tl-h .tag{margin:0 0 0 auto}
+.tl-h .cl{width:28px;height:28px;margin:-4px -4px -4px auto;align-self:center}
+.tl-h .tag + .cl{margin-left:0}
+.tl-b{margin-top:4px}
+.tl.hl .tl-b{background:var(--tertiary-container);color:var(--on-tertiary-container);border-radius:16px;padding:12px 16px;margin-left:-16px}
+.tl.hl.fyi .tl-b{background:var(--fyi-container);color:var(--on-fyi-container)}
+.tl.hl.q .tl-b{background:var(--q-container);color:var(--on-q-container)}
+.rich{overflow-wrap:anywhere;line-height:1.6}
+.rich p{margin:0 0 .6em}.rich p:last-child{margin:0}
+.rich img{max-width:100%;height:auto;border-radius:12px}
+.rich pre,.rich code{background:var(--sc);border-radius:6px;font-size:13px}
+.rich pre{padding:12px;overflow:auto}
+.rich table{border-collapse:collapse;font-size:13.5px}.rich td,.rich th{border:1px solid var(--outline-variant);padding:4px 8px}
+.rich .user-hover,.rich a[data-mention-id]{background:var(--secondary-container);color:var(--on-secondary-container);border-radius:6px;padding:0 4px;text-decoration:none;font-weight:600}
+.loading{color:var(--on-surface-variant);padding:8px 0}
+.skel{height:12px;border-radius:6px;margin:0 0 12px;background:linear-gradient(90deg,var(--sc-high) 25%,var(--sc-low) 50%,var(--sc-high) 75%) 0 0/300% 100%;animation:shimmer 1.4s linear infinite}
+@keyframes shimmer{to{background-position:-150% 0}}
+
+/* logs */
+.mark.err{background:var(--error);box-shadow:0 0 0 3px var(--error-container)}
+.mark.warn{border:3px solid var(--signal)}
+.filters{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}
+.fchip{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--outline-variant);background:none;color:var(--on-surface-variant);font-size:13px;font-weight:500;transition:background-color var(--d-short) var(--ease)}
+.fchip svg{display:none}
+.fchip.on{background:var(--secondary-container);border-color:transparent;color:var(--on-secondary-container);padding-left:8px}
+.fchip.on svg{display:block;width:16px;height:16px}
+.reply-f .btn{flex:none}
+.fsep{width:1px;background:var(--outline-variant);margin:4px 2px}
+.ask.err{background:var(--error-container);color:var(--on-error-container)}
+.ask.warn{background:var(--tertiary-container);color:var(--on-tertiary-container)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0}
+.stats div{min-width:0}
+.stats dt{font-size:12px;letter-spacing:.3px;font-weight:500;opacity:.85}
+.stats dd{margin:2px 0 0;font-size:22px;line-height:28px;font-weight:500;font-variant-numeric:tabular-nums}
+.stats dd small{display:block;font-size:13px;line-height:18px;font-weight:400;opacity:.85}
+.ask .note{margin:14px 0 0;font-size:14px}
+.log-title{font-family:"Roboto Mono",ui-monospace,monospace;font-size:20px!important;line-height:28px!important;overflow-wrap:anywhere}
+pre.log{margin:0 0 24px;padding:14px 16px;background:var(--sc-low);border-radius:12px;font:12.5px/1.55 "Roboto Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:42vh;overflow:auto;color:var(--on-surface)}
+.occ{list-style:none;margin:0;padding:0}
+.occ li{padding:10px 0;border-top:1px solid var(--outline-variant)}
+.occ .tl-h{margin-bottom:4px}
+.occ pre{margin:0;font:12px/1.5 "Roboto Mono",ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--on-surface-variant);max-height:4.5em;overflow:hidden}
+.setup{background:var(--sc-low);border-radius:12px;padding:12px 14px;font:12.5px/1.6 "Roboto Mono",ui-monospace,monospace;text-align:left;white-space:pre-wrap;color:var(--on-surface)}
+.src-err{margin:0 0 8px;padding:8px 12px;border-radius:8px;background:var(--error-container);color:var(--on-error-container);font-size:13px}
+
+/* cluster status: one header chip with counts; apps live in its drop-down */
+#k8s-wrap[hidden]{display:none}
+#k8s-btn .kn{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+#k8s-btn.fresh{animation:kc-in var(--d-long) var(--ease-decel)}
+@keyframes kc-in{from{box-shadow:0 0 0 6px color-mix(in srgb,var(--primary) 30%,transparent)}to{box-shadow:0 0 0 0 transparent}}
+.k-ok{color:var(--ok)}.k-cpu{color:var(--tertiary)}.k-mem{color:var(--error)}.k-tag{color:var(--info)}
+.kpanel{width:min(420px,calc(100vw - 32px));padding:16px 8px 12px;max-height:min(70vh,640px);overflow:auto}
+.kpanel .kp-h{display:flex;align-items:center;gap:4px;padding:0 8px 8px}
+.kpanel .kp-h h4{flex:1;margin:0;font-size:18px;line-height:24px}
+.kpanel input{height:40px;margin:0 8px 8px;width:calc(100% - 16px)}
+.kpanel .kp-cl{margin:8px 16px 4px;font-size:12px;font-weight:700;color:var(--on-surface-variant);cursor:help}
+.kpanel .kp-err{margin:0 8px 8px;padding:8px 12px;border-radius:8px;background:var(--error-container);color:var(--on-error-container);font-size:13px}
+.kpanel details{border-radius:12px}
+.kpanel details[open]{background:var(--sc)}
+.kpanel summary{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;padding:6px 8px;border-radius:12px;cursor:pointer;list-style:none;font-size:14px}
+.kpanel summary::-webkit-details-marker{display:none}
+.kpanel summary:hover{background:var(--sc-high)}
+.kpanel summary small{color:var(--on-surface-variant);font-size:12px;font-variant-numeric:tabular-nums}
+.kpanel ol{list-style:none;margin:0;padding:2px 8px 8px 36px;display:grid;gap:6px}
+.kpanel li{display:grid;grid-template-columns:18px 1fr auto;gap:6px;font-size:13px;line-height:18px}
+.kpanel li.off{color:var(--on-surface-variant)}
+.kpanel li a{color:var(--primary);font-size:12px}
+.kpanel .kp-more{margin:6px 8px 0}
+.kpanel .kp-empty{padding:8px 16px;color:var(--on-surface-variant);font-size:13px}
+@media (prefers-reduced-motion:reduce){#k8s-btn.fresh{animation:none}}
+/* PR reviews: one header chip; the last 24 h of reviews and the manual review form live in its drop-down */
+#pr-wrap[hidden]{display:none}
+#pr-btn .kn{display:inline-flex;align-items:center;gap:3px;font-variant-numeric:tabular-nums}
+#pr-btn.fresh{animation:kc-in var(--d-long) var(--ease-decel)}
+.p-ok{color:var(--ok)}.p-no{color:var(--tertiary)}.p-fail{color:var(--error)}.p-run,.p-wait{color:var(--primary)}
+.p-run svg{animation:spin 1.1s linear infinite}
+.kpanel .pr-runrow{display:grid;grid-template-columns:20px 1fr auto;gap:8px;align-items:center;padding:6px 8px;font-size:14px}
+.kpanel .pr-runrow small{color:var(--on-surface-variant);font-size:12px}
+#pr-panel{width:min(560px,calc(100vw - 32px));max-height:min(80vh,780px)}
+.pr-form{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0 8px 4px}
+.pr-search{display:flex;align-items:center;gap:8px;margin:4px 8px 8px;height:40px;padding:0 14px;border-radius:20px;background:var(--sc-high);color:var(--on-surface-variant);transition:background-color var(--d-short) var(--ease),box-shadow var(--d-short) var(--ease)}
+.pr-search:focus-within{background:var(--sc-lowest);box-shadow:0 0 0 2px var(--primary)}
+.pr-search svg{width:18px;height:18px;flex:none}
+.kpanel .pr-search input{flex:1;height:auto;margin:0;width:auto;min-width:0;border:0;outline:0;background:none;font-size:14px;color:var(--on-surface)}
+.kpanel summary>span,.kpanel .pr-runrow>span{min-width:0}
+.pr-line{display:grid;gap:1px;min-width:0}
+.pr-line>span:first-child{overflow-wrap:anywhere}
+.pr-sub{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--on-surface-variant);font-size:12px;line-height:16px}
+.kpanel .pr-runrow{align-items:start}
+.pr-runrow a{color:inherit;text-decoration:none}.pr-runrow a:hover{text-decoration:underline}
+.pt{display:inline-flex;align-items:center;height:18px;padding:0 7px;margin-left:4px;border-radius:9px;font-size:11px;font-weight:600;line-height:1;vertical-align:1px;white-space:nowrap}
+.pt-ok{background:var(--ok-container);color:var(--on-ok-container)}
+.pt-no{background:var(--tertiary-container);color:var(--on-tertiary-container)}
+.pt-blocker{background:var(--error-container);color:var(--on-error-container)}
+.pt-major{box-shadow:inset 0 0 0 1px var(--tertiary);color:var(--tertiary)}
+.pt-minor{background:var(--secondary-container);color:var(--on-secondary-container)}
+.pt-nit{box-shadow:inset 0 0 0 1px var(--outline-variant);color:var(--on-surface-variant)}
+.pr-sess{font:12px "Roboto Mono",ui-monospace,monospace;letter-spacing:-.2px}
+.pr-sess.off{font:italic 12px inherit;letter-spacing:0}
+.pr-meta a{color:var(--primary)}
+pre.pr-log{margin:0;max-height:50vh;overflow:auto;background:var(--sc-lowest);border:1px solid var(--outline-variant);border-radius:12px;padding:10px 12px;white-space:pre-wrap;overflow-wrap:anywhere;font:11.5px/1.55 "Roboto Mono",ui-monospace,monospace;color:var(--on-surface)}
+.pr-dm{display:grid;gap:4px}
+.pr-dmtext{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--sc-lowest);border:1px solid var(--outline-variant);border-left:3px solid var(--primary);border-radius:8px;padding:8px 10px;font-size:13px;line-height:19px}
+.kpanel details.pr-sessions{margin-top:8px}
+.kpanel details.pr-sessions[open]{background:none}
+.pr-sessions>details{margin-left:12px}
+.pr-cronlog{padding:6px 8px 6px 36px}
+.pr-sessions>pre.pr-log{margin:0 8px 8px 36px}
+.kpanel .pr-form input{height:40px;margin:0;width:100%;min-width:0}
+.pr-form .btn{height:40px;color:var(--on-primary)}
+.pop-body .pr-hint{margin:0 16px 8px;font-size:12px;line-height:16px}
+.kpanel .pr-body{padding:2px 12px 12px 36px;font-size:13px;line-height:18px;display:grid;gap:8px}
+.pr-verdict{margin:0;color:var(--on-surface);overflow-wrap:anywhere}
+.pr-meta{color:var(--on-surface-variant);font-size:12px}
+.pr-acts{display:flex;flex-wrap:wrap;gap:6px}
+.pr-acts .btn.sm{height:28px;padding:0 10px;font-size:12px}
+.pr-comment{margin:0;background:var(--sc-lowest);border:1px solid var(--outline-variant);border-radius:12px;padding:10px 12px;max-height:46vh;overflow:auto;font-size:13px;line-height:19px;overflow-wrap:anywhere;white-space:normal}
+pre.pr-comment{white-space:pre-wrap;font:12px/1.5 "Roboto Mono",ui-monospace,monospace}
+.pr-comment :is(p,ul,ol,pre){margin:0 0 8px}.pr-comment :is(ul,ol){padding-left:18px;display:block}
+.pr-comment li{display:list-item}
+.pr-comment code{font:12px "Roboto Mono",ui-monospace,monospace;background:var(--sc-high);padding:0 3px;border-radius:4px}
+.pr-comment pre{white-space:pre-wrap;background:var(--sc-high);padding:8px;border-radius:8px}
+.pr-comment :is(h1,h2,h3){font-size:14px;margin:8px 0 4px}
+.pop-body .pr-foot{margin:10px 16px 0;font-size:12px;line-height:16px}
+@media (prefers-reduced-motion:reduce){#pr-btn.fresh,.p-run svg{animation:none}}
+
+/* snackbar */
+.snack{position:fixed;left:50%;bottom:24px;z-index:50;min-width:288px;max-width:min(560px,calc(100vw - 32px));display:flex;align-items:center;gap:8px;padding:6px 8px 6px 16px;min-height:48px;border-radius:8px;background:var(--inverse-surface);color:var(--inverse-on-surface);font-size:14px;box-shadow:var(--e3);
+  transform:translate(-50%,24px);opacity:0;visibility:hidden;transition:transform var(--d-short) var(--ease-accel),opacity var(--d-short) var(--ease-accel),visibility 0s var(--d-short)}
+.snack.show{transform:translate(-50%,0);opacity:1;visibility:visible;transition:transform var(--d-long) var(--ease-decel),opacity var(--d-med) var(--ease-decel),visibility 0s}
+.snack span{flex:1;padding:8px 0}
+.snack .btn{color:var(--inverse-primary)}
+.snack.err{background:var(--error-container);color:var(--on-error-container)}
+.snack.err .btn{color:inherit}
+
+/* ---------- loader: the sieve working. Bars pulse top to bottom, the signal dot drops through ---------- */
+.sieve rect,.sieve circle{transform-box:fill-box;transform-origin:center}
+.sieve .s1,.sieve .s2,.sieve .s3{animation:strand 1.4s var(--ease) infinite}
+.sieve .s2{animation-delay:.14s}.sieve .s3{animation-delay:.28s}
+.sieve .sd{animation:drop 1.4s var(--ease-decel) infinite}
+@keyframes strand{0%,100%{opacity:.35;transform:scaleX(.8)}35%{opacity:1;transform:none}}
+@keyframes drop{0%{opacity:0;transform:translateY(-17px) scale(.6)}20%{opacity:1}55%{transform:none}70%{transform:scale(1.25)}85%{transform:none;opacity:1}100%{opacity:0}}
+.splash{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:20px;background:var(--sc);color:var(--on-surface-variant);font-size:14px;letter-spacing:.25px;transition:opacity var(--d-med) var(--ease-accel),visibility 0s var(--d-med)}
+.splash svg{border-radius:18px;box-shadow:var(--e2)}
+.splash .bar{width:160px;height:4px;border-radius:2px;overflow:hidden;background:var(--secondary-container);position:relative}
+.splash .bar i{position:absolute;inset:0;background:var(--primary);border-radius:2px;transform-origin:left;animation:indet 1.6s var(--ease) infinite}
+.splash.done{opacity:0;visibility:hidden}
+.splash.done svg{transform:scale(.92);transition:transform var(--d-med) var(--ease-accel)}
+.splash.slow .hint{opacity:1}
+.splash .hint{opacity:0;transition:opacity var(--d-med) var(--ease);max-width:300px;text-align:center}
+
+/* ---------- motion: one entrance per selection, a quick stagger on tab change ---------- */
+@keyframes rise{from{opacity:0;transform:translateY(var(--rise))}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.enter>*{animation:rise var(--d-long) var(--ease-decel) both}
+.enter>:nth-child(2){animation-delay:40ms}.enter>:nth-child(3){animation-delay:80ms}.enter>:nth-child(4){animation-delay:120ms}
+.fade>*{animation:fadein var(--d-med) var(--ease) both}
+.stagger .row{animation:rise var(--d-med) var(--ease-decel) both;animation-delay:calc(var(--i,0) * 30ms)}
+.stagger .list-head{animation:fadein var(--d-med) var(--ease) both}
+
+@media (max-width:1640px){
+  nav svg{display:none}
+  nav button{padding:0 14px}
+  header{gap:16px}
+}
+/* tablets (Galaxy Tab S9+ landscape is 1280 wide): list + one wide detail column */
+@media (max-width:1366px){
+  main{grid-template-columns:340px 1fr;grid-template-rows:max-content max-content;overflow:auto}
+  .list{grid-row:1 / span 2;align-self:start;position:sticky;top:0;max-height:100%;overflow:auto}
+  .mid,.ctx{overflow:visible;grid-column:2;min-height:auto}
+}
+/* narrow: a chip far along the row has no room to its right, so its drop-down opens from the row's left edge */
+@media (max-width:1100px){.bar-meta{position:relative}.bar-meta .pop{position:static}}
+/* tablet portrait (Galaxy Tab S9+ is 800 wide): the tabs need the brand's room */
+@media (min-width:768px) and (max-width:1000px){
+  main{grid-template-columns:300px 1fr}
+  .brand-t{display:none}
+  header{gap:12px}
+  nav button{padding:0 12px}
+  .mid,.ctx{padding:20px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .bar-status .wide{display:none}
+  .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .fchip{flex:none}
+  .row-top>span:not(.key){white-space:nowrap}
+}
+
+/* ---------- phone (Bootstrap's md breakpoint, or a phone held sideways): one pane at a time, the page itself scrolls,
+   tabs in a bottom bar, drop-downs as sheets. Keep in step with PHONE in the script. ---------- */
+@media (max-width:767.98px),(max-height:500px) and (pointer:coarse){
+  html,body{height:auto}
+  body{display:block;overflow:visible;min-height:100dvh}
+  .wide{display:none}.narrow{display:inline}
+  header{padding:6px 12px 8px;gap:8px 12px;min-height:0}
+  .brand{font-size:18px;line-height:24px;gap:10px;padding:0}
+  .spacer{display:none}
+  .bar-status{margin-left:auto;min-width:0;font-size:13px}
+  #sweep-info{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .bar-meta{gap:8px}
+  .chip{padding:0 10px 0 8px}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:var(--sc-low);box-shadow:0 -1px 0 var(--outline-variant)}
+  nav button{flex-direction:column;justify-content:center;height:auto;min-height:56px;padding:4px 0 2px;gap:4px;font-size:12px;line-height:16px;border-radius:16px;min-width:0}
+  nav svg{display:block;width:24px;height:24px;padding:0}
+  nav button::before{inset:2px auto auto 50%;width:56px;height:32px;margin-left:-28px;border-radius:16px}
+  nav button .count{position:absolute;top:0;left:calc(50% + 8px);min-width:18px;height:16px;padding:0 4px;font-size:10px;border-radius:8px}
+  nav button .count:not(.hot){display:none}
+  main{display:block;overflow:visible;padding:0 8px calc(84px + env(safe-area-inset-bottom))}
+  .pane{overflow:visible}
+  .list{position:static;max-height:none}
+  .list-head{padding:12px 8px 8px;position:static}  /* pinned, search + filters would cover a sideways phone's whole screen */
+  .rows{padding:0 0 8px}
+  .row{padding:12px}
+  .mid,.ctx{display:none;padding:16px}
+  .ctx{margin-top:8px}
+  .m-back{position:sticky;top:0;z-index:5;background:var(--sc);padding:0 0 8px}
+  .m-back .btn{padding:0 16px 0 8px;height:44px;color:var(--on-surface)}
+  body.m-detail .list{display:none}
+  body.m-detail .m-back,body.m-detail .mid{display:flex}
+  body.m-detail .ctx{display:block}
+  .ticket h1{font-size:20px;line-height:28px}
+  .ask{padding:16px;border-radius:20px}
+  .ask-body{font-size:16px;line-height:24px;max-height:none}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .log-title{font-size:17px!important;line-height:24px!important}
+  .reply-f{flex-wrap:wrap}
+  .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -8px;padding:4px 8px 8px}
+  .filters::-webkit-scrollbar{display:none}
+  .fchip{flex:none}
+  .lb-stage{padding:8px 8px 24px}
+  .lb-nav{background:rgba(0,0,0,.45)}
+  .pop-body{position:fixed!important;left:0!important;right:0!important;top:auto!important;bottom:0;width:auto!important;max-height:85dvh;overflow:auto;border-radius:28px 28px 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;transform:translateY(24px);transform-origin:bottom center}
+  .pop-body.open{transform:none}
+  .pop-body::before{content:"";display:block;width:32px;height:4px;border-radius:2px;background:var(--outline-variant);margin:-12px auto 12px}
+  .kpanel{padding-top:20px}
+  body:has(main :is(textarea,input):focus) nav{display:none}  /* the keyboard is up: give its room to the text, not the tabs */
+  body:has(.pop-body.open)::after{content:"";position:fixed;inset:0;z-index:35;background:rgba(0,0,0,.32)}
+  .snack{bottom:calc(88px + env(safe-area-inset-bottom));min-width:0;width:calc(100vw - 32px)}
+}
+/* touch screens: 44px targets (WCAG 2.5.5 / Material) */
+@media (pointer:coarse){
+  nav button{min-height:44px}
+  .chip{height:40px}
+  .icon-btn,.ibtn{width:44px;height:44px}
+  .btn{height:44px}.btn.sm{height:40px}
+  .fchip{height:40px}
+  kbd,.keys{display:none}  /* no keyboard: the shortcut hints are noise */
+  .kpanel summary,.kpanel .pr-runrow{padding-top:10px;padding-bottom:10px}
+  input,textarea{font-size:16px}
+}
+/* reduced motion keeps the fades that show what changed, drops travel, scale and ripples */
+@media (prefers-reduced-motion: reduce){
+  :root{--rise:0px;--d-long:200ms}
+  .ripple,.count.pop,.icon-btn.busy svg,.skel{animation:none}
+  nav button::before,.pop-body,.mentions,.snack{transform:none!important}
+  .snack{transform:translate(-50%,0)!important}
+  .progress i,.splash .bar i,.tab-load i{animation-duration:3s}
+  .sieve .sd{animation:none}.sieve .s1,.sieve .s2,.sieve .s3{animation-duration:2.4s}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span id="logo"></span><span class="brand-t">Jira Inbox</span></div>
+  <nav aria-label="Views">
+    <button class="on sl" data-tab="inbox" aria-current="page"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 12h-4a3 3 0 0 1-6 0H5V5h14v10z"/></svg>Inbox <span class="count" id="n-inbox">0</span></button>
+    <button class="sl" data-tab="fyi"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>FYI <span class="count" id="n-fyi">0</span></button>
+    <button class="sl" data-tab="logs"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 8h-2.81a5.985 5.985 0 0 0-1.82-1.96L17 4.41 15.59 3l-2.17 2.17a6.002 6.002 0 0 0-2.83 0L8.41 3 7 4.41l1.62 1.63C7.88 6.55 7.26 7.22 6.81 8H4v2h2.09c-.05.33-.09.66-.09 1v1H4v2h2v1c0 .34.04.67.09 1H4v2h2.81c1.04 1.79 2.97 3 5.19 3s4.15-1.21 5.19-3H20v-2h-2.09c.05-.33.09-.66.09-1v-1h2v-2h-2v-1c0-.34-.04-.67-.09-1H20V8zm-6 8h-4v-2h4v2zm0-4h-4v-2h4v2z"/></svg>Logs <span class="count" id="n-logs">0</span></button>
+    <button class="sl" data-tab="ignored"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46A11.804 11.804 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78 3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"/></svg>Ignored <span class="count" id="n-ignored">0</span></button>
+    <button class="sl" data-tab="history"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>History <span class="count" id="n-history">0</span></button>
+  </nav>
+  <div class="spacer"></div>
+  <div class="bar-status">
+    <span id="sweep-info">…</span>
+    <button class="icon-btn sl" id="sweep-btn" title="Refresh now" aria-label="Refresh now"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
+  </div>
+  <div class="bar-meta">
+    <a class="chip sl" id="assigned" target="_blank" rel="noopener" title="Your open tickets in Jira" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+      <span>Assigned<span class="wide"> to you</span></span> <span class="count" id="n-assigned">0</span></a>
+    <span class="pop">
+      <button class="chip sl" id="reset-btn" aria-haspopup="dialog" aria-expanded="false" title="Change where fetching starts">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11z"/></svg>
+        <span class="wide">Fetching from</span><span class="narrow">From</span> <b id="cursor">…</b></button>
+      <div class="pop-body" id="reset-pop" role="dialog" aria-label="Fetch from a different time">
+        <h4>Fetch from a different time</h4>
+        <p>Comments from this point on are fetched again, oldest first. Anything you already cleared stays in History.</p>
+        <input type="datetime-local" id="reset-at" aria-label="Fetch from">
+        <div class="pop-row">
+          <button class="btn sm sl" data-ago="today">Today 00:00</button>
+          <button class="btn sm sl" data-ago="1">Last 24 hours</button>
+          <button class="btn sm sl" data-ago="7">Last 7 days</button>
+        </div>
+        <div class="pop-row end"><button class="btn text sl" id="reset-cancel">Cancel</button><button class="btn filled sl" id="reset-go">Fetch from here</button></div>
+      </div>
+    </span>
+    <span class="pop" id="pr-wrap" hidden>
+      <button class="chip sl" id="pr-btn" aria-haspopup="dialog" aria-expanded="false"></button>
+      <div class="pop-body kpanel" id="pr-panel" role="dialog" aria-label="PR reviews"></div>
+    </span>
+    <span class="pop" id="k8s-wrap" hidden>
+      <button class="chip sl" id="k8s-btn" aria-haspopup="dialog" aria-expanded="false"></button>
+      <div class="pop-body kpanel" id="k8s-panel" role="dialog" aria-label="Cluster status"></div>
+    </span>
+  </div>
+  <div class="progress" id="progress" aria-hidden="true"><i></i></div>
+  <div class="tab-load" id="tab-load" aria-hidden="true"><i></i></div>
+</header>
+<div class="banner" id="banner" role="alert" hidden></div>
+<main>
+  <div class="m-back" id="m-back"><button class="btn text sl" id="m-back-btn"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg><span id="m-back-t">Back</span></button></div>
+  <aside class="pane list" id="list" aria-label="Items"></aside>
+  <section class="pane mid" id="mid" aria-label="Selected item"></section>
+  <section class="pane ctx" id="ctx" aria-label="Ticket details"></section>
+</main>
+<div class="splash" id="splash" role="status" aria-live="polite"><span id="splash-mark"></span><div class="bar" aria-hidden="true"><i></i></div><span>Loading your inbox…</span><span class="hint">Still waiting on the inbox server. Check it's running: systemctl --user status jira-inbox</span></div>
+<dialog class="lb" id="lb" aria-label="Image preview"><div class="lb-in">
+  <div class="lb-bar"><b id="lb-name"></b><small id="lb-count"></small><span class="spacer"></span>
+    <a class="btn sl" id="lb-open" target="_blank" rel="noopener">Open full size</a>
+    <a class="btn filled sl" id="lb-dl" download>Download</a>
+    <button class="ibtn sl" id="lb-close" aria-label="Close preview"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div>
+  <div class="lb-stage"><button class="ibtn lb-nav prev sl" id="lb-prev" aria-label="Previous image"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg></button>
+    <img id="lb-img" alt="">
+    <button class="ibtn lb-nav next sl" id="lb-next" aria-label="Next image"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg></button></div>
+</div></dialog>
+<div class="snack" id="snack" role="status" aria-live="polite"><span id="snack-t"></span><button class="btn text sl" id="snack-a" hidden></button></div>
+
+<script>
+const KEY = "__INBOX_KEY__";
+const ATT_KEY = "__INBOX_ATT_KEY__";  // read-only key for attachment links
+const FYI_HOURS = 24;
+const PHONE = matchMedia("(max-width: 767.98px), (max-height: 500px) and (pointer: coarse)");  // same query as the phone CSS
+const S = {tab:"inbox", got:new Set(), loadSeq:0, data:null, history:[], logs:null, sel:{}, details:{}, drafts:{}, mentionMaps:{}, qs:{}, lastOpen:null,
+  lf:{severity:new Set(["error","warning"]), env:new Set(["prod","staging","dev"]), region:new Set(["UK","US",""]), origin:new Set(["slack","papertrail"])}};
+const LOGTAB = t => t === "logs" || t === "ignored";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safe = html => DOMPurify.sanitize(html || "", {FORBID_TAGS:["style","form","input"]});
+DOMPurify.addHook("afterSanitizeAttributes", n => { if (n.tagName === "A") { n.target = "_blank"; n.rel = "noopener"; } });
+
+/* Logo: a sieve. Three narrowing strands of noise, one signal dot comes through. */
+function logoSVG(size, signal, tile = "#0a3d45", strand = "#cfe1e1"){
+  return `<svg width="${size}" height="${size}" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <rect width="32" height="32" rx="9" fill="${tile}"/>
+    <rect class="s1" x="6" y="7.5" width="20" height="3" rx="1.5" fill="${strand}" opacity=".45"/>
+    <rect class="s2" x="9" y="12.5" width="14" height="3" rx="1.5" fill="${strand}" opacity=".7"/>
+    <rect class="s3" x="12" y="17.5" width="8" height="3" rx="1.5" fill="${strand}"/>
+    <circle class="sd" cx="16" cy="25" r="3.2" fill="${signal}"/></svg>`;
+}
+$("logo").innerHTML = logoSVG(36, "#f2b01e");
+$("splash-mark").innerHTML = logoSVG(72, "#f2b01e");
+$("splash-mark").firstElementChild.classList.add("sieve");
+const slowTimer = setTimeout(() => $("splash").classList.add("slow"), 6000);
+function hideSplash(){ clearTimeout(slowTimer); const sp = $("splash"); if (!sp || sp.classList.contains("done")) return;
+  sp.classList.add("done"); sp.addEventListener("transitionend", () => sp.remove(), {once:true}); S.stagger = true; }
+function setFavicon(open){
+  $("favicon").href = "data:image/svg+xml," + encodeURIComponent(logoSVG(32, open ? "#f2b01e" : "#7a9a90"));
+}
+
+function ago(ts){
+  const s = (Date.now() - new Date(ts)) / 1000;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s/60) + "m ago";
+  if (s < 86400) return Math.floor(s/3600) + "h ago";
+  return Math.floor(s/86400) + "d ago";
+}
+const fmt = ts => ts ? new Date(ts).toLocaleString([], {day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "–";
+const clock = ts => ts ? new Date(ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
+const COLORS = ["#0e4d57","#6a4c9c","#8a5a12","#2e7d4f","#9c3d54","#2f6fa3","#5d6b2f","#7b4b3a"];
+function av(p, cls=""){
+  if (p?.avatar) return `<img class="av ${cls}" src="${esc(p.avatar)}" alt="">`;
+  const n = p?.name || "?", h = [...n].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const ini = n.split(/[\s.]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+  return `<span class="av ${cls}" style="background:${COLORS[h % COLORS.length]}" aria-hidden="true">${esc(ini)}</span>`;
+}
+const kind = i => i.bucket === "fyi" ? "fyi" : i.rule === "question" ? "q" : "mention";
+const KIND_TEXT = {mention:"Needs your reply", q:"Question on your ticket", fyi:"Tagged for visibility"};
+const markFor = (i, hist) => { const k = hist ? "hist" : kind(i);
+  return `<span class="mark ${k}" title="${hist ? "Cleared" : KIND_TEXT[k]}" aria-hidden="true">${k==="q" ? icon.q : k==="hist" ? icon.tick : ""}</span><span class="sr">${hist ? "Cleared" : KIND_TEXT[k]}.</span>`; };
+const expiresIn = i => { const h = FYI_HOURS - (Date.now() - new Date(i.added_at || i.created)) / 3.6e6; return h <= 1 ? "Expires within the hour" : `Expires in ${Math.floor(h)}h`; };
+const icon = {
+  search:`<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg>`,
+  check:`<svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`,
+  open:`<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M19 19H5V5h7V3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"/></svg>`,
+  q:`<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M11 18h2v2h-2zm1-16a6 6 0 0 0-6 6h2a4 4 0 1 1 6.2 3.34c-1.3.84-2.2 1.96-2.2 3.66v1h2v-1c0-1.03.52-1.62 1.3-2.13A6 6 0 0 0 12 2z"/></svg>`,
+  tick:`<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`,
+  clip:`<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z"/></svg>`,
+  dl:`<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>`,
+  link:`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3.9 12A3.1 3.1 0 0 1 7 8.9h4V7H7a5 5 0 0 0 0 10h4v-1.9H7A3.1 3.1 0 0 1 3.9 12zM8 13h8v-2H8v2zm9-6h-4v1.9h4a3.1 3.1 0 0 1 0 6.2h-4V17h4a5 5 0 0 0 0-10z"/></svg>`,
+  send:`<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>`,
+};
+
+async function get(path){ const r = await fetch(path); const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j; }
+async function post(path, body){
+  const r = await fetch(path, {method:"POST", headers:{"Content-Type":"application/json","X-Inbox-Key":KEY}, body:JSON.stringify(body||{})});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+
+function matches(i, q){
+  if (!q) return true;
+  const hay = `${i.key} ${i.summary} ${i.author?.name} ${i.text} ${i.status}`.toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+}
+function lmatches(g, q){
+  if (!q) return true;
+  const hay = `${g.place} ${g.source} ${g.title} ${g.env} ${g.region} ${g.origin}`.toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w));
+}
+const lfilter = g => Object.entries(S.lf).every(([k, set]) => set.has(g[k] || ""));
+function items(){
+  const all = S.data?.items || [], groups = S.logs?.groups || [], q = S.qs[S.tab] || "";
+  if (S.tab === "inbox") return all.filter(i => i.bucket !== "fyi");
+  if (S.tab === "fyi") return all.filter(i => i.bucket === "fyi" && matches(i, q));
+  if (S.tab === "logs") return groups.filter(g => (g.state === "open" || g.state === "acked") && lfilter(g) && lmatches(g, q));
+  if (S.tab === "ignored") return groups.filter(g => g.state === "ignored" && lmatches(g, q));
+  return S.history;
+}
+const groupOf = it => it?.kind === "log" ? (S.logs?.groups || []).find(g => g.id === it.group) : LOGTAB(S.tab) ? it : null;
+const current = () => items().find(i => i.id === S.sel[S.tab]);
+
+async function refresh(){
+  try {
+    const tab = S.tab, [d, h, l] = await Promise.all([get("/api/state"),  // one round trip, not three in a row
+      tab === "history" ? get("/api/history") : null, LOGTAB(tab) || tab === "history" ? get("/api/logs") : null]);
+    S.data = d; hideSplash();  // server answered: a Jira error shows in the banner, not behind the splash
+    if (h) { S.history = h; S.got.add("history"); }
+    if (l) { S.logs = l; S.got.add("logs"); }
+  } catch(e) { S.data = S.data || {items:[]}; S.data.error = "Can't reach the inbox server. Check it's running: systemctl --user status jira-inbox"; }
+  renderHeader();
+  if (!items().some(i => i.id === S.sel[S.tab])) S.sel[S.tab] = (items().find(i => i.state !== "acked") || items()[0])?.id || null;  // auto-open the oldest open item
+  renderList();
+  const it = current(), sig = it ? `${S.tab}|${it.id}|${it.state}` : `${S.tab}|`;
+  if (sig !== S._sig) { S._sig = sig; renderSelected(); }  // don't rebuild the reply box mid-typing on background polls
+}
+
+function renderHeader(){
+  const d = S.data || {}, all = d.items || [];
+  const open = all.filter(i => i.bucket !== "fyi" && i.state === "open").length;
+  const n = $("n-inbox");
+  n.textContent = open; n.classList.toggle("hot", open > 0);
+  if (S.lastOpen !== null && open > S.lastOpen) { n.classList.remove("pop"); void n.offsetWidth; n.classList.add("pop"); }
+  S.lastOpen = open;
+  $("n-fyi").textContent = all.filter(i => i.bucket === "fyi" && i.state === "open").length;
+  $("n-history").textContent = d.history_count ?? 0;
+  const nl = $("n-logs"); nl.textContent = d.logs?.open ?? 0; nl.classList.toggle("hot", (d.logs?.open ?? 0) > 0);
+  $("n-ignored").textContent = d.logs?.ignored ?? 0;
+  document.title = (open ? `(${open}) ` : "") + "Jira Inbox";
+  setFavicon(open > 0);
+  const asg = d.assigned?.count;
+  $("assigned").hidden = asg == null;
+  if (asg != null) { $("n-assigned").textContent = asg; $("assigned").href = `${d.site}/issues/?jql=${encodeURIComponent(d.assigned.jql + " ORDER BY updated DESC")}`;
+    $("assigned").setAttribute("aria-label", `${asg} open ${asg === 1 ? "ticket" : "tickets"} assigned to you. Opens in Jira`); }
+  $("cursor").textContent = fmt(d.cursor);
+  const busy = !!(LOGTAB(S.tab) ? d.logs?.sweeping : d.sweeping);  // each tab shows only its own fetch
+  $("progress").classList.toggle("on", busy); $("logo").firstElementChild.classList.toggle("sieve", busy); $("sweep-btn").classList.toggle("busy", busy);
+  $("sweep-info").innerHTML = busy ? (LOGTAB(S.tab) ? `Fetching logs…` : `Fetching from Jira…`)
+    : (sw => `Refreshed <b>${sw.last_sweep ? ago(sw.last_sweep) : "not yet"}</b>${sw.next_sweep ? `<span class="wide">, next at ${esc(clock(sw.next_sweep))}</span>` : ""}`)(LOGTAB(S.tab) ? d.logs || {} : d);
+  $("banner").hidden = !d.error; $("banner").textContent = d.error || "";
+}
+
+const hl = (text, q) => { let h = esc(text); if (!q) return h;
+  for (const w of q.split(/\s+/).filter(Boolean)) h = h.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), m => `<mark>${m}</mark>`);
+  return h; };
+
+const FCHIPS = [["severity", [["error","Errors"],["warning","Warnings"]]], ["env", [["prod","Prod"],["staging","Staging"],["dev","Dev"]]],
+  ["region", [["UK","UK"],["US","US"],["","No region"]]], ["origin", [["slack","Slack"],["papertrail","Papertrail"]]]];
+// Papertrail "place" is a host/program like "logger"; the app name from the line (e.g. "API - PRODUCTION") says more
+const placeLabel = g => g.origin === "slack" ? "#" + g.place : (g.source || g.place);
+const srcName = g => g.origin === "slack" ? "Slack" : "Papertrail";
+const envLabel = g => [cap(g.env), g.region].filter(Boolean).join(" ");
+function logSetup(){
+  return `<div class="empty">${logoSVG(44, "#7a9a90")}<h2>Connect Slack or Papertrail</h2>
+    <p>Add one or both tokens to your credentials file, then restart the server:</p>
+    <div class="setup">~/.config/jira-inbox/credentials
+SLACK_TOKEN=xoxp-...
+PAPERTRAIL_TOKEN=...</div>
+    <p>The README has the steps for each token.</p></div>`;
+}
+function renderList(){
+  if (LOGTAB(S.tab)) return renderLogList();
+  const list = items(), tab = S.tab, q = S.qs[tab] || "";
+  const totalFyi = (S.data?.items || []).filter(i => i.bucket === "fyi").length;
+  const waiting = list.filter(i => i.state !== "acked").length;
+  const title = {inbox: waiting === 1 ? "1 waiting for you" : `${waiting} waiting for you`,
+    fyi: q ? `${list.length} of ${totalFyi} match` : `${list.length} for visibility`,
+    history: "Cleared items"}[tab];
+  const sub = {inbox:`<div class="legend"><span><i class="mark mention"></i>Reply needed</span><span><i class="mark q">${icon.q}</i>Question on your ticket</span></div>`,
+    fyi:`<div class="legend">Each one disappears ${FYI_HOURS} hours after it arrives.</div>`,
+    history:`<div class="legend">Newest first. Restore puts an item back where it came from.</div>`}[tab];
+  const search = tab === "fyi" ? searchBox("Search by ticket, person or text", "Search FYI") : "";
+  const empty = {inbox:["Nothing needs you right now","New asks show up here within 10 minutes of being posted."],
+    fyi:[q ? "No FYI matches that" : "No FYIs right now", q ? "Only FYIs still in this tab are searched. Expired ones are gone." : "Comments that tag you after FYI or CC land here."],
+    history:["Nothing cleared yet","Items you acknowledge or reply to move here."]}[tab];
+  const body = !list.length ? `<div class="empty">${logoSVG(44, tab === "inbox" ? "#7a9a90" : "#f2b01e")}<h2>${empty[0]}</h2>${empty[1]}</div>`
+    : list.map((i, n) => {
+      const hist = tab === "history";
+      return `<button style="--i:${Math.min(n, 12)}" ${i.id===S.sel[tab]?'aria-current="true"':""} class="row sl ${i.id===S.sel[tab]?"sel":""} ${i.state==="acked" && !hist?"acked":""}" data-id="${esc(i.id)}">
+        ${markFor(i, hist)}
+        <div class="row-main">
+          <div class="row-top"><span class="key">${hl(i.key, q)}</span><span>${esc(i.status || "")}</span><span class="age" title="${esc(fmt(i.created))}">${ago(i.created)}</span></div>
+          <div class="row-sum">${hl(i.summary, q)}</div>
+          <div class="row-snip"><b>${hl(i.author.name, q)}:</b> ${hl(i.text, q)}</div>
+          ${hist ? `<span class="tag ok">${esc(cap(i.cleared_how))}</span><span class="tag">${{fyi:"From FYI", logs:"From Logs"}[i.bucket] || "From Inbox"}</span>` : ""}
+          ${tab==="fyi" && i.state!=="acked" ? `<span class="tag sage">${expiresIn(i)}</span>` : ""}
+          ${i.state==="acked" && !hist ? `<span class="tag ok">${esc(cap(i.acked_how))}. Leaves at the next refresh</span>` : ""}
+        </div>
+      </button>`; }).join("");
+  paintList(`<div class="list-head">${search}<div class="list-title">${title}</div>${sub}</div>${list.length ? `<div class="rows">${body}</div>` : body}`);
+}
+const searchBox = (ph, label) => `<label class="search">${icon.search}<input id="q-search" placeholder="${ph}" aria-label="${label}" value="${esc(S.qs[S.tab] || "")}"><kbd>/</kbd></label>`;
+function paintList(html){
+  const focused = document.activeElement?.id === "q-search", pos = focused ? document.activeElement.selectionStart : 0;
+  $("list").classList.toggle("stagger", !!S.stagger); S.stagger = false;
+  $("list").innerHTML = html;
+  const sx = $("q-search");
+  if (sx) { sx.oninput = () => { S.qs[S.tab] = sx.value; reselect(); };
+            if (focused) { sx.focus(); sx.setSelectionRange(pos, pos); } }
+  $("list").querySelectorAll(".fchip").forEach(b => b.onclick = () => {
+    const set = S.lf[b.dataset.f], v = b.dataset.v; set.has(v) ? set.delete(v) : set.add(v); reselect(); });
+  if (!PHONE.matches) document.querySelector(".row.sel")?.scrollIntoView({block:"nearest"});  // on a phone the whole page scrolls: never yank it
+}
+function reselect(){ if (!items().some(i => i.id === S.sel[S.tab])) S.sel[S.tab] = items()[0]?.id || null; renderList(); select(S.sel[S.tab], true); }
+
+function renderLogList(){
+  const L = S.logs, tab = S.tab, list = items(), q = S.qs[tab] || "";
+  if (!L) return paintList(`<div class="list-head"><div class="list-title">Loading logs…</div></div>`);
+  if (!L.sources.slack && !L.sources.papertrail) return paintList(logSetup());
+  const errs = Object.entries(L.errors || {}).map(([k, v]) => `<div class="src-err" role="alert"><b>${cap(k)}:</b> ${esc(v)}</div>`).join("");
+  const tick = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`;
+  const chips = tab === "logs" ? `<div class="filters" role="group" aria-label="Filter logs">${FCHIPS.filter(([f]) => f !== "origin" || (L.sources.slack && L.sources.papertrail))
+    .map(([f, opts]) => opts.map(([v, lab]) => { const on = S.lf[f].has(v);
+      return `<button class="fchip sl ${on ? "on" : ""}" data-f="${f}" data-v="${v}" aria-pressed="${on}">${tick}${lab}</button>`; }).join("")).join('<span class="fsep"></span>')}</div>` : "";
+  const total = (L.groups || []).filter(g => tab === "logs" ? g.state === "open" || g.state === "acked" : g.state === "ignored").length;
+  const title = tab === "logs" ? (list.length === total ? `${total} ${total === 1 ? "error" : "errors"} grouped` : `${list.length} of ${total} shown`)
+    : `${list.length} ignored`;
+  const sub = tab === "logs" ? `<div class="legend"><span><i class="mark err"></i>Error</span><span><i class="mark warn"></i>Warning</span><span>Newest activity first</span></div>`
+    : `<div class="legend">Repeats keep counting here and never come back to Logs. Stop ignoring to undo.</div>`;
+  const empty = tab === "logs" ? [q || total ? "Nothing matches these filters" : "No errors right now", `Watching ${L.channels.length} Slack channels${L.sources.papertrail ? " and Papertrail" : ""}. New errors show up within ${2} minutes.`]
+    : ["Nothing ignored", "Errors you ignore land here, and future repeats go straight here too."];
+  const body = !list.length ? `<div class="empty">${logoSVG(44, "#7a9a90")}<h2>${empty[0]}</h2>${empty[1]}</div>` : `<div class="rows">${list.map((g, n) => `
+    <button style="--i:${Math.min(n, 12)}" ${g.id===S.sel[tab]?'aria-current="true"':""} class="row sl ${g.id===S.sel[tab]?"sel":""} ${g.state==="acked"?"acked":""}" data-id="${esc(g.id)}">
+      <span class="mark ${g.severity === "error" ? "err" : "warn"}" aria-hidden="true"></span><span class="sr">${g.severity === "error" ? "Error" : "Warning"}.</span>
+      <div class="row-main">
+        <div class="row-top"><span class="src-b ${g.origin}">${srcName(g)}</span><span class="key">${hl(placeLabel(g), q)}</span><span>${esc(envLabel(g))}</span><span class="age" title="${esc(fmt(g.last_seen))}">${ago(g.last_seen)}</span></div>
+        <div class="row-sum">${hl(g.title, q)}</div>
+        <div class="row-snip"><b>${g.count} ${g.count === 1 ? "time" : "times"}</b>, ${g.count_24h} in 24h. Started ${esc(fmt(g.first_seen))}</div>
+        ${g.state === "acked" ? `<span class="tag ok">${esc(cap(g.acked_how))}. Leaves at the next refresh</span>` : ""}
+        ${g.reopened_at && g.state === "open" ? `<span class="tag signal">Came back ${ago(g.reopened_at)}</span>` : ""}
+      </div></button>`).join("")}</div>`;
+  paintList(`<div class="list-head">${errs}${searchBox("Search by channel, app or message", "Search logs")}${chips}<div class="list-title">${title}</div>${sub}</div>${body}`);
+}
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : "";
+
+async function renderSelected(){
+  const it = current();
+  if (!it) { $("mid").innerHTML = ""; $("ctx").innerHTML = ""; return; }
+  const d = S.details[it.key], m = $("mid"), c = $("ctx");
+  const fresh = S._shown !== S.tab + "|" + it.id; S._shown = S.tab + "|" + it.id;
+  m.classList.remove("enter"); c.classList.remove("enter", "fade");  // only a new selection gets the entrance
+  if (LOGTAB(S.tab) || it.kind === "log") { renderLogMid(it, groupOf(it)); renderLogCtx(groupOf(it)); if (fresh) { enter(m); enter(c); } return; }
+  renderMid(it, d); renderCtx(it, d);
+  if (fresh) { enter(m); enter(c); }
+  if (!d) {
+    try { S.details[it.key] = await get("/api/issue/" + encodeURIComponent(it.key)); }
+    catch(e) { S.details[it.key] = {error: e.message}; }
+    if (current()?.id === it.id) { m.classList.remove("enter"); renderMid(it, S.details[it.key]); renderCtx(it, S.details[it.key]); enter(c, "fade"); }
+  }
+}
+
+function enter(el, cls = "enter"){ el.classList.remove("enter", "fade"); void el.offsetWidth; el.classList.add(cls); }
+
+function renderMid(it, d){
+  const c = d?.comments?.find(c => c.id === it.id);
+  const ok = d && !d.error, isHist = S.tab === "history", k = kind(it);
+  if (!S.mentionMaps[it.id]) S.mentionMaps[it.id] = {["@" + it.author.name]: it.author.id};
+  const draft = S.drafts[it.id] ?? `@${it.author.name} `;
+  const url = d?.url || (S.data.site + "/browse/" + it.key);
+  const verb = {mention:"asked you", q:"asked on your ticket", fyi:"tagged you for visibility"}[k];
+  const prio = ok ? d.priority : it.priority, cat = ok ? d.status_cat : it.status_cat;
+  $("mid").innerHTML = `
+    <div class="ticket">
+      <div class="keyline"><a class="key" href="${esc(url)}" target="_blank" rel="noopener">${esc(it.key)}</a>${ok ? `<span>${esc(d.type)}</span>` : ""}
+        <span class="spacer"></span><a class="btn sl" href="${esc(url)}" target="_blank" rel="noopener">${icon.open} Open in Jira</a></div>
+      <h1>${esc(d?.summary || it.summary)}</h1>
+      <div class="facts">
+        <span><i class="dot ${esc(cat)}"></i><b>${esc(ok ? d.status : it.status)}</b></span>
+        ${prio ? `<span><i class="dot ${/highest|high|critical|blocker/i.test(prio)?"high":/medium/i.test(prio)?"medium":""}"></i>${esc(prio)} priority</span>` : ""}
+        ${ok && d.resolution ? `<span>Resolved: <b>${esc(d.resolution)}</b></span>` : ""}
+        ${ok ? `<span>${av(d.assignee,"sm")}Assigned to <b>${esc(d.assignee?.name)}</b></span><span>${av(d.reporter,"sm")}Reported by <b>${esc(d.reporter?.name)}</b></span>` : ""}
+      </div>
+    </div>
+    <div class="ask ${k}">
+      <div class="ask-who">${av(it.author,"lg")}<div><b>${esc(it.author.name)}</b> ${verb}<br><span class="when" title="${esc(fmt(it.created))}">${esc(fmt(it.created))}, ${ago(it.created)}</span></div>${markFor(it, false)}</div>
+      <div class="ask-body rich">${c ? safe(c.html) : `<div style="white-space:pre-line">${esc(it.text)}</div>`}</div>
+    </div>
+    <div class="actions">
+      ${isHist
+        ? `<span class="tag ok" style="margin:0">${esc(cap(it.cleared_how))}, ${esc(fmt(it.cleared_at))}</span><button class="btn filled sl" id="restore">Restore to ${it.bucket==="fyi"?"FYI":"Inbox"}</button>`
+        : it.state === "acked"
+          ? `<span class="tag ok" style="margin:0">${esc(cap(it.acked_how))}. Leaves at the next refresh</span><button class="btn sl" id="unack">Undo</button>`
+          : `<button class="btn filled sl" id="ack">${icon.check} Acknowledge <kbd>A</kbd></button><span>No action needed. It leaves at the next refresh.</span>`}
+    </div>
+    <div class="reply">
+      <textarea id="reply-text" aria-label="Reply on ${esc(it.key)}" placeholder="Reply on ${esc(it.key)}. Type @ to tag someone">${esc(draft)}</textarea>
+      <div class="mentions" id="mentions"></div>
+      <div class="reply-f"><span>Type @ to tag someone.<span class="keys"> <kbd>Ctrl</kbd> <kbd>Enter</kbd> sends.</span></span><span class="spacer"></span>
+        <button class="btn signal sl" id="send">${icon.send} <span>Send reply</span></button></div>
+    </div>`;
+  $("ack")?.addEventListener("click", () => act("/api/ack", it));
+  $("unack")?.addEventListener("click", () => act("/api/unack", it));
+  $("restore")?.addEventListener("click", () => act("/api/restore", it));
+  $("send").addEventListener("click", () => sendReply(it));
+  wireMentions(it);
+}
+
+function renderCtx(it, d){
+  if (!d) { $("ctx").innerHTML = `<h2>Description</h2><div aria-busy="true" aria-label="Loading the ticket from Jira">${[92,78,85,40].map(w => `<div class="skel" style="width:${w}%"></div>`).join("")}</div>`; return; }
+  if (d.error) { $("ctx").innerHTML = `<div class="loading">Couldn't load this ticket: ${esc(d.error)}. Use Open in Jira instead.</div>`; return; }
+  const newest = d.comments.slice().reverse();  // Jira-style: newest first
+  const k = kind(it), base = d.url || (S.data.site + "/browse/" + it.key);
+  $("ctx").innerHTML = `
+    <h2>Description</h2>
+    <div class="desc rich">${d.description ? safe(d.description) : "<i>No description on this ticket.</i>"}</div>
+    ${d.attachments.length ? `<h2>Attachments <small>${d.attachments.length}</small></h2><div class="att">${d.attachments.map(attTile).join("")}</div>` : ""}
+    <h2>Activity <small>${d.comments.length} comments, newest first</small></h2>
+    <ol class="timeline">${newest.map(c => `
+      <li class="tl ${c.id===it.id ? "hl " + k : ""}" id="cm-${esc(c.id)}">
+        ${av(c.author)}
+        <div class="tl-h"><b>${esc(c.author.name)}</b><span title="${esc(fmt(c.created))}">${esc(fmt(c.created))}</span>
+          ${c.id===it.id ? `<span class="tag ${k==="fyi"?"sage":""}">${k==="fyi" ? "Tagged you" : "Asked you"}</span>` : ""}
+          <button class="ibtn sl cl" data-copy="${esc(base + "?focusedCommentId=" + c.id)}" title="Copy link to this comment" aria-label="Copy link to ${esc(c.author.name)}'s comment">${icon.link}</button></div>
+        <div class="tl-b rich">${safe(c.html)}</div>
+      </li>`).join("")}</ol>`;
+  const h = document.getElementById("cm-" + it.id);
+  $("ctx").scrollTop = h ? h.offsetTop - $("ctx").offsetTop - 60 : 0;
+}
+
+const fsize = n => n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n/1024)} KB` : `${(n/1048576).toFixed(1)} MB`;
+const attId = u => (/\/api\/attachment\/(\d+)/.exec(u || "") || [])[1];
+function attTile(a){
+  const img = a.mime.startsWith("image/") && a.thumb, ext = (a.name.split(".").pop() || "file").slice(0, 5).toUpperCase();
+  const prev = img
+    ? `<button class="att-p" data-att="${esc(a.id)}" aria-label="Preview ${esc(a.name)}"><img src="${esc(a.thumb)}" alt="" loading="lazy"></button>`
+    : `<a class="att-p" href="${esc(a.url)}" target="_blank" rel="noopener" aria-label="Open ${esc(a.name)}"><span class="ext">${esc(ext)}</span></a>`;
+  return `<div class="att-i">${prev}<div class="att-m"><div><b title="${esc(a.name)}">${esc(a.name)}</b><small>${fsize(a.size)}</small></div>
+    <a class="ibtn sl" href="${esc(a.download)}" download="${esc(a.name)}" aria-label="Download ${esc(a.name)}" title="Download">${icon.dl}</a></div></div>`;
+}
+/* Image preview: every image on the open ticket (description, comments, attachments), one gallery */
+const LB = {list: [], k: 0};
+function gallery(){
+  const d = S.details[current()?.key], seen = new Set(), out = [];
+  const add = (id, name) => { if (id && !seen.has(id)) { seen.add(id); out.push({id, name}); } };
+  document.querySelectorAll("#mid .rich img, #ctx .rich img").forEach(i => add(attId(i.src), i.alt));
+  (d?.attachments || []).filter(a => a.mime.startsWith("image/")).forEach(a => add(a.id, a.name));
+  const names = Object.fromEntries((d?.attachments || []).map(a => [a.id, a.name]));
+  return out.map(x => ({...x, name: names[x.id] || x.name || `Image ${x.id}`}));
+}
+function lbShow(k){
+  const n = LB.list.length; LB.k = (k + n) % n; const x = LB.list[LB.k], base = `/api/attachment/${x.id}?k=${ATT_KEY}`;
+  const img = $("lb-img"); img.classList.add("loading"); img.alt = x.name; img.src = base;
+  img.onload = () => img.classList.remove("loading");
+  $("lb-name").textContent = x.name; $("lb-count").textContent = n > 1 ? `${LB.k + 1} of ${n}` : "";
+  $("lb-open").href = base; $("lb-dl").href = base + "&dl=1"; $("lb-dl").download = x.name;
+  $("lb-prev").hidden = $("lb-next").hidden = n < 2;
+}
+function lbOpen(id){
+  LB.list = gallery(); const k = LB.list.findIndex(x => x.id === id); if (k < 0) return;
+  lbShow(k); $("lb").showModal(); $("lb-close").focus();
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest(".att-p[data-att], .rich img");
+  if (!t) return;
+  const id = t.dataset.att || attId(t.src); if (!id) return;
+  e.preventDefault(); lbOpen(id);
+});
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-copy]"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.copy); snack("Link to the comment copied."); }
+  catch { snack("Couldn't copy: the browser blocked clipboard access.", {err:true}); }
+});
+$("lb-close").addEventListener("click", () => $("lb").close());
+$("lb-prev").addEventListener("click", () => lbShow(LB.k - 1));
+$("lb-next").addEventListener("click", () => lbShow(LB.k + 1));
+$("lb").addEventListener("click", e => { if (e.target.classList.contains("lb-stage")) $("lb").close(); });
+$("lb").addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") lbShow(LB.k - 1); else if (e.key === "ArrowRight") lbShow(LB.k + 1); else return;
+  e.preventDefault();
+});
+
+function pretty(t){
+  try { return JSON.stringify(JSON.parse(t), null, 2).replace(/\\n/g, "\n").replace(/\\"/g, '"'); } catch { return t; }
+}
+function renderLogMid(it, g){
+  const hist = S.tab === "history";
+  if (!g) { $("mid").innerHTML = `<div class="empty"><h2>This error is no longer stored</h2>It was cleared and has not happened since.</div>`; return; }
+  const src = g.origin === "slack" ? "Slack" : "Papertrail", sevw = g.severity === "error" ? "Error" : "Warning";
+  const actions = hist
+    ? `<span class="tag ok" style="margin:0">${esc(cap(it.cleared_how))}, ${esc(fmt(it.cleared_at))}</span><button class="btn filled sl" id="restore">Restore to Logs</button>`
+    : g.state === "ignored"
+      ? `<button class="btn filled sl" id="l-unignore">Stop ignoring</button><span>Ignored ${g.ignored_at ? ago(g.ignored_at) : ""}. Repeats keep counting here.</span>`
+      : g.state === "acked"
+        ? `<span class="tag ok" style="margin:0">${esc(cap(g.acked_how))}. Leaves at the next refresh</span><button class="btn sl" id="l-unack">Undo</button>`
+        : `<button class="btn filled sl" id="l-ack">${icon.check} Acknowledge <kbd>A</kbd></button><button class="btn sl" id="l-ignore">Ignore <kbd>I</kbd></button>
+           <span>Acknowledge clears it until it happens again. Ignore hides it for good.</span>`;
+  const comment = g.origin === "slack" && !hist
+    ? `<div class="reply"><textarea id="reply-text" aria-label="Comment in the Slack thread" placeholder="Comment in the Slack thread on the latest occurrence">${esc(S.drafts[g.id] || "")}</textarea>
+        <div class="reply-f"><span>Posts as you, in the thread on the latest message.<span class="keys"> <kbd>Ctrl</kbd> <kbd>Enter</kbd> sends.</span></span><span class="spacer"></span>
+        <button class="btn signal sl" id="send">${icon.send} <span>Comment in Slack</span></button></div></div>`
+    : g.origin === "papertrail" ? `<p class="actions">${g.link ? "Papertrail has no comments. Open in Papertrail to see the lines around this event." : "SolarWinds has no comments. Search for this line in SolarWinds Logs to see what happened around it."}</p>` : "";
+  $("mid").innerHTML = `
+    <div class="ticket">
+      <div class="keyline"><span class="src-b ${g.origin}">${src}</span><span class="key">${esc(placeLabel(g))}</span>${placeLabel(g) !== g.source && g.source ? `<span>${esc(g.source)}</span>` : ""}
+        <span class="spacer"></span>${g.link ? `<a class="btn sl" href="${esc(g.link)}" target="_blank" rel="noopener">${icon.open} Open in ${src}</a>` : ""}</div>
+      <h1 class="log-title">${esc(g.title)}</h1>
+      <div class="facts"><span><i class="dot ${g.severity === "error" ? "high" : "medium"}"></i><b>${sevw}</b></span><span>${esc(cap(g.env))}</span>${g.region ? `<span>${esc(g.region)}</span>` : ""}</div>
+    </div>
+    <div class="ask ${g.severity === "error" ? "err" : "warn"}">
+      <dl class="stats">
+        <div><dt>Total</dt><dd>${g.count}<small>${g.count === 1 ? "time" : "times"}</small></dd></div>
+        <div><dt>Last 24 hours</dt><dd>${g.count_24h}<small>${g.count_24h === 1 ? "time" : "times"}</small></dd></div>
+        <div><dt>First seen</dt><dd>${esc(ago(g.first_seen))}<small>${esc(fmt(g.first_seen))}</small></dd></div>
+        <div><dt>Last seen</dt><dd>${esc(ago(g.last_seen))}<small>${esc(fmt(g.last_seen))}</small></dd></div>
+      </dl>
+      ${g.reopened_at && g.state === "open" ? `<p class="note">Came back ${esc(ago(g.reopened_at))} after you acknowledged it. ${g.since_open} new since then.</p>` : ""}
+    </div>
+    <div class="actions">${actions}</div>
+    ${comment}`;
+  const lact = (a, msg, undo) => async () => {
+    try { await post("/api/logs/" + a, {id: g.id}); } catch(e) { return snack(e.message, {err:true}); }
+    if (a === "ack" || a === "ignore") { const l = items(), next = l.slice(l.findIndex(i => i.id === g.id) + 1).find(i => i.state === "open"); if (next) S.sel[S.tab] = next.id; }
+    if (msg) snack(msg, undo ? {action:"Undo", run: async () => { await post("/api/logs/" + undo, {id: g.id}); refresh(); }} : {});
+    refresh();
+  };
+  $("l-ack")?.addEventListener("click", lact("ack", "Acknowledged. It comes back if it happens again.", "unack"));
+  $("l-ignore")?.addEventListener("click", lact("ignore", "Ignored. Future repeats go to the Ignored tab.", "unignore"));
+  $("l-unack")?.addEventListener("click", lact("unack"));
+  $("l-unignore")?.addEventListener("click", lact("unignore", "Back in Logs."));
+  $("restore")?.addEventListener("click", () => act("/api/restore", it));
+  const ta = $("reply-text");
+  if (ta) {
+    ta.addEventListener("input", () => S.drafts[g.id] = ta.value);
+    ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendLogComment(g); } if (e.key === "Escape") ta.blur(); });
+    $("send").addEventListener("click", () => sendLogComment(g));
+  }
+}
+async function sendLogComment(g){
+  const text = $("reply-text").value.trim(), btn = $("send");
+  if (!text) return;
+  btn.disabled = true; btn.lastElementChild.textContent = "Posting…";
+  try { await post("/api/logs/reply", {id: g.id, text}); delete S.drafts[g.id]; snack(`Comment posted in #${g.place}.`); refresh(); }
+  catch(e) { snack("Comment not posted: " + e.message + ". Your text is still in the box.", {err:true}); btn.disabled = false; btn.lastElementChild.textContent = "Comment in Slack"; }
+}
+function renderLogCtx(g){
+  if (!g) { $("ctx").innerHTML = ""; return; }
+  const recent = (g.recent || []).slice().reverse();
+  $("ctx").innerHTML = `
+    <h2>Latest occurrence <small>${esc(fmt(g.last_seen))}</small></h2>
+    <pre class="log">${esc(pretty(g.detail || ""))}</pre>
+    <h2>Recent occurrences <small>last ${recent.length}, newest first</small></h2>
+    <ol class="occ">${recent.map(r => `<li><div class="tl-h"><b>${esc(fmt(r.at))}</b><span>${esc(ago(r.at))}</span>
+      ${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener" style="margin-left:auto">Open</a>` : ""}</div><pre>${esc(r.text)}</pre></li>`).join("")}</ol>`;
+  $("ctx").scrollTop = 0;
+}
+
+async function act(path, it){
+  try { await post(path, {id: it.id}); } catch(e) { snack(e.message, {err:true}); return; }
+  if (path === "/api/ack") {
+    const l = items(), next = l.slice(l.findIndex(i => i.id === it.id) + 1).find(i => i.state !== "acked"); if (next) S.sel[S.tab] = next.id;
+    snack(`${it.key} acknowledged. It leaves at the next refresh.`, {action:"Undo", run:() => act("/api/unack", it)});
+  }
+  if (path === "/api/restore") snack(`${it.key} restored to ${{fyi:"FYI", logs:"Logs"}[it.bucket] || "Inbox"}.`);
+  await refresh();
+}
+let snackTimer;
+function snack(msg, {err, action, run} = {}){
+  const s = $("snack"), a = $("snack-a");
+  $("snack-t").textContent = msg; s.classList.toggle("err", !!err);
+  a.hidden = !action; a.textContent = action || ""; a.onclick = () => { s.classList.remove("show"); run?.(); };
+  s.classList.remove("show"); void s.offsetWidth; s.classList.add("show");
+  clearTimeout(snackTimer); snackTimer = setTimeout(() => s.classList.remove("show"), action ? 6000 : 4000);
+}
+
+/* ---------- reply + mentions ---------- */
+function toADF(text, map){
+  const names = Object.keys(map).sort((a,b) => b.length - a.length);
+  const inline = line => {
+    const out = []; let buf = "", i = 0;
+    while (i < line.length) {
+      const n = names.find(n => line.startsWith(n, i));
+      if (n) { if (buf) { out.push({type:"text", text:buf}); buf = ""; }
+               out.push({type:"mention", attrs:{id:map[n], text:n}}); i += n.length; }
+      else buf += line[i++];
+    }
+    if (buf) out.push({type:"text", text:buf});
+    return out;
+  };
+  const content = text.trim().split(/\n{2,}/).map(p => ({type:"paragraph",
+    content: p.split("\n").flatMap((l, k) => k ? [{type:"hardBreak"}, ...inline(l)] : inline(l))}));
+  return {type:"doc", version:1, content};
+}
+
+async function sendReply(it){
+  const text = $("reply-text").value;
+  if (!text.trim()) return;
+  const btn = $("send"); btn.disabled = true; btn.lastElementChild.textContent = "Sending…";
+  try {
+    await post("/api/reply", {id: it.id, key: it.key, adf: toADF(text, S.mentionMaps[it.id])});
+    delete S.drafts[it.id]; delete S.details[it.key]; $("reply-text").value = "";
+    snack(`Reply sent on ${it.key}.`);
+    await refresh();
+  } catch(e) { snack("Reply not sent: " + e.message + ". Your text is still in the box.", {err:true}); btn.disabled = false; btn.lastElementChild.textContent = "Send reply"; }
+}
+
+function wireMentions(it){
+  const ta = $("reply-text"), box = $("mentions");
+  let timer, results = [], on = 0, q = null;
+  ta.setSelectionRange(ta.value.length, ta.value.length);  // type after the prefilled @mention
+  const close = () => { box.classList.remove("open"); q = null; };
+  const pick = u => {
+    const pos = ta.selectionStart, start = ta.value.lastIndexOf("@", pos - 1);
+    const tok = "@" + u.name;
+    ta.value = ta.value.slice(0, start) + tok + " " + ta.value.slice(pos);
+    ta.selectionStart = ta.selectionEnd = start + tok.length + 1;
+    S.mentionMaps[it.id][tok] = u.id; S.drafts[it.id] = ta.value; close(); ta.focus();
+  };
+  const draw = () => {
+    box.innerHTML = results.map((u, k) => `<button class="sl ${k===on?"on":""}" data-k="${k}">${av(u,"sm")}${esc(u.name)}</button>`).join("");
+    box.classList.toggle("open", results.length > 0);
+    box.querySelectorAll("button").forEach(b => b.addEventListener("mousedown", e => { e.preventDefault(); pick(results[+b.dataset.k]); }));
+  };
+  ta.addEventListener("input", () => {
+    S.drafts[it.id] = ta.value;
+    const m = ta.value.slice(0, ta.selectionStart).match(/(?:^|\s)@([^\s@][^@\n]{0,30})$/);
+    if (!m || Object.keys(S.mentionMaps[it.id]).some(n => ("@" + m[1]).startsWith(n))) return close();  // text after a picked mention is not a search
+    q = m[1]; clearTimeout(timer);
+    timer = setTimeout(async () => {
+      try { results = await get(`/api/users?key=${encodeURIComponent(it.key)}&q=${encodeURIComponent(q)}`); } catch { results = []; }
+      on = 0; if (q !== null) draw();
+    }, 200);
+  });
+  ta.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); close(); return sendReply(it); }
+    if (box.classList.contains("open")) {
+      if (e.key === "ArrowDown") { on = (on + 1) % results.length; draw(); e.preventDefault(); return; }
+      if (e.key === "ArrowUp") { on = (on - 1 + results.length) % results.length; draw(); e.preventDefault(); return; }
+      if (e.key === "Enter" || e.key === "Tab") { pick(results[on]); e.preventDefault(); return; }
+      if (e.key === "Escape") { close(); return; }
+    }
+    if (e.key === "Escape") ta.blur();
+  });
+  ta.addEventListener("blur", () => setTimeout(close, 150));
+}
+
+/* ---------- header controls ---------- */
+/* phone: the list and the open item take turns on screen; Android's back gesture returns to the list */
+const TAB_NAME = {inbox:"Inbox", fyi:"FYI", logs:"Logs", ignored:"Ignored", history:"History"};
+function openDetail(){
+  if (!PHONE.matches || document.body.classList.contains("m-detail")) return;
+  S.listY = scrollY; $("m-back-t").textContent = TAB_NAME[S.tab];
+  document.body.classList.add("m-detail"); scrollTo(0, 0);
+  history.pushState({detail: true}, "");
+}
+function closeDetail(fromHistory){
+  if (!document.body.classList.contains("m-detail")) return;
+  document.body.classList.remove("m-detail"); scrollTo(0, S.listY || 0);
+  if (!fromHistory && history.state?.detail) history.back();
+}
+addEventListener("popstate", () => closeDetail(true));
+$("m-back-btn").onclick = () => closeDetail();
+PHONE.addEventListener("change", () => closeDetail());
+function setTab(t){
+  closeDetail();
+  if (S.tab !== t) S.stagger = true;
+  S.tab = t; S._sig = null;
+  document.querySelectorAll("nav button").forEach(b => { const on = b.dataset.tab === t; b.classList.toggle("on", on); on ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"); });
+  const cached = t === "history" ? S.got.has("history") && S.got.has("logs") : LOGTAB(t) ? S.got.has("logs") : !!S.data;
+  if (cached) {
+    if (!items().some(i => i.id === S.sel[t])) S.sel[t] = (items().find(i => i.state !== "acked") || items()[0])?.id || null;
+    renderList(); if (S.sel[t]) select(S.sel[t], true); else select(null); }
+  else { $("mid").innerHTML = ""; $("ctx").innerHTML = "";
+    paintList(`<div class="list-head" aria-busy="true" aria-label="Loading ${TAB_NAME[t]}"><div class="skel" style="width:45%;height:16px"></div></div>` +
+      [70, 55, 80, 62, 74].map(w => `<div class="skel-row"><div class="skel" style="width:30%"></div><div class="skel" style="width:${w}%"></div><div class="skel" style="width:${w - 20}%"></div></div>`).join("")); }
+  const seq = ++S.loadSeq; $("tab-load").classList.add("on");
+  refresh().finally(() => { if (seq === S.loadSeq) $("tab-load").classList.remove("on"); });
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => setTab(b.dataset.tab));
+$("sweep-btn").onclick = async () => { $("sweep-btn").classList.add("busy"); await post("/api/sweep", {what: LOGTAB(S.tab) ? "logs" : "jira"}); setTimeout(refresh, 800); };
+const setPop = open => { $("reset-pop").classList.toggle("open", open); $("reset-btn").setAttribute("aria-expanded", open); };
+document.addEventListener("click", e => { if (!e.target.closest(".pop")) setPop(false); });
+$("reset-cancel").onclick = () => setPop(false);
+$("reset-btn").onclick = () => {
+  setPop(!$("reset-pop").classList.contains("open"));
+  const d = new Date(S.data?.cursor || Date.now()); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  $("reset-at").value = d.toISOString().slice(0, 16);
+};
+document.querySelectorAll("[data-ago]").forEach(b => b.onclick = () => {
+  const d = new Date();
+  if (b.dataset.ago === "today") d.setHours(0,0,0,0); else d.setDate(d.getDate() - +b.dataset.ago);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); $("reset-at").value = d.toISOString().slice(0, 16);
+});
+$("reset-go").onclick = async () => {
+  if (!$("reset-at").value) return;
+  await post("/api/reset", {since: new Date($("reset-at").value).toISOString()});
+  setPop(false); snack("Fetching again from " + fmt($("reset-at").value) + "."); setTimeout(refresh, 800);
+};
+
+function select(id, force){
+  if (!id) { S.sel[S.tab] = null; S._sig = null; $("mid").innerHTML = ""; $("ctx").innerHTML = ""; closeDetail(); return; }
+  const changed = S.sel[S.tab] !== id; S.sel[S.tab] = id;
+  if (!force) document.querySelectorAll("#list .row").forEach(r => { const on = r.dataset.id === id; r.classList.toggle("sel", on); on ? r.setAttribute("aria-current", "true") : r.removeAttribute("aria-current"); });
+  if (!PHONE.matches) document.querySelector(".row.sel")?.scrollIntoView({block:"nearest"});  // on a phone the whole page scrolls: never yank it
+  const it = current(); const sig = `${S.tab}|${it.id}|${it.state}`;
+  if (changed || sig !== S._sig) { S._sig = sig; renderSelected(); }
+}
+$("list").addEventListener("click", e => { const c = e.target.closest(".row"); if (c) { select(c.dataset.id); openDetail(); } });
+/* help icons: a tooltip never shows on touch, so a tap opens the same text inside the panel */
+document.addEventListener("click", e => {
+  const h = e.target.closest(".kp-help"); if (!h) return;
+  const head = h.closest(".kp-h"), open = head.nextElementSibling?.classList.contains("kp-legend");
+  if (open) head.nextElementSibling.remove();
+  else head.insertAdjacentHTML("afterend", `<p class="kp-legend">${esc(h.dataset.help)}</p>`);
+  h.setAttribute("aria-expanded", !open);
+});
+document.addEventListener("keydown", e => {
+  if ($("lb").open) return;
+  if (e.key === "Escape" && $("reset-pop").classList.contains("open")) { setPop(false); $("reset-btn").focus(); return; }
+  if (e.key === "Escape" && document.activeElement?.id === "q-search") { document.activeElement.blur(); return; }
+  if (e.key === "Escape" && document.body.classList.contains("m-detail")) { closeDetail(); return; }
+  if (/TEXTAREA|INPUT/.test(document.activeElement.tagName)) return;
+  const list = items(), k = list.findIndex(i => i.id === S.sel[S.tab]);
+  if ((e.key === "j" || e.key === "ArrowDown") && k < list.length - 1) { select(list[k+1].id); e.preventDefault(); }
+  if ((e.key === "k" || e.key === "ArrowUp") && k > 0) { select(list[k-1].id); e.preventDefault(); }
+  if (e.key === "a" && LOGTAB(S.tab)) { $("l-ack")?.click(); return; }
+  if (e.key === "i" && LOGTAB(S.tab)) { $("l-ignore")?.click(); return; }
+  if (e.key === "a" && S.tab !== "history" && current()?.state === "open") act("/api/ack", current());
+  if (e.key === "r") { $("reply-text")?.focus(); e.preventDefault(); }
+  if (e.key === "/" && $("q-search")) { $("q-search").focus(); e.preventDefault(); }
+});
+
+/* M3 ripple: grows from the press point on anything with a state layer */
+document.addEventListener("pointerdown", e => {
+  const t = e.target.closest(".sl"); if (!t || t.disabled || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const r = t.getBoundingClientRect(), d = Math.hypot(r.width, r.height) * 2, w = document.createElement("span");
+  w.className = "ripple"; w.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d/2}px;top:${e.clientY - r.top - d/2}px`;
+  t.appendChild(w); w.addEventListener("animationend", () => w.remove());
+});
+
+/* ---------- Kubernetes cluster status (header chip + drop-down) ---------- */
+const KI = {  // drawn icons, one per status
+  ok:  `<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.5" fill="currentColor"/></svg>`,
+  cpu: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4a10 10 0 0 0-8.66 15h17.32A10 10 0 0 0 12 4zm0 2a8 8 0 0 1 7.42 11H4.58A8 8 0 0 1 12 6zm4.24 2.34-5.07 5.07a1.6 1.6 0 1 0 2.26 2.26l2.81-7.33z"/></svg>`,
+  mem: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 7v10h2v2h2v-2h2v2h2v-2h2v2h2v-2h2v2h2v-2h2V7H3zm2 2h14v6H5V9zm2 1v4h2v-4H7zm4 0v4h2v-4h-2zm4 0v4h2v-4h-2z"/></svg>`,
+  tag: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m21.41 11.58-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7c0 .55.22 1.05.59 1.42l9 9a2 2 0 0 0 2.82 0l7-7a2 2 0 0 0 0-2.84zM6.5 8a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>`,
+  cluster: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 3 6.5v11L12 22l9-4.5v-11L12 2zm0 2.24 6.4 3.2L12 10.64 5.6 7.44 12 4.24zM5 9.06l6 3v7.38l-6-3V9.06zm8 10.38v-7.38l6-3v7.38l-6 3z"/></svg>`,
+  bell:`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>`,
+  bellOff:`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 18.69 7.84 6.14 5.27 3.49 4 4.76l2.8 2.8v.01A7.2 7.2 0 0 0 6 11v5l-2 2v1h13.73l2 2L21 19.72l-1-1.03zM12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-7.32V11c0-3.08-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68c-.15.03-.29.08-.42.12L18 14.68z"/></svg>`,
+  help:`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11 18h2v-2h-2v2zm1-16a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm0-14a4 4 0 0 0-4 4h2a2 2 0 1 1 4 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 0 0-4-4z"/></svg>`,
+};
+const KMEAN = {  // what each colour/icon means, shown on hover
+  ok:  "Green dot: healthy. No CPU, memory or new-tag alert for this app right now.",
+  cpu: "Amber gauge: CPU throttling is firing. Pods are hitting their CPU limit and running slower.",
+  mem: "Red memory chip: a memory alert is firing (overcommit, page faults or OOM kill).",
+  tag: "Blue tag: a new image tag was rolled out by Keel in the last 2 hours.",
+};
+const KCOUNT = {mem:"with a memory alert", cpu:"with CPU throttling", tag:"with a new tag"};
+const KCLUSTER = {UK:"UK production cluster", US:"US production cluster"};
+const K = {data:null, all:false, q:"", seq:null, open:new Set()};
+const kLS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+const kNotifyOn = () => kLS("k8sNotify") === "1" && "Notification" in window && Notification.permission === "granted";
+const kPct = what => /([\d.]+%)/.exec(what || "")?.[1] || "";
+
+function kDetail(a){
+  if (a.status === "tag") return a.tag.version;
+  return kPct((a.status === "mem" ? a.mem : a.status === "cpu" ? a.cpu : [])[0]?.what);
+}
+function kTitle(a){
+  const lines = [`${KCLUSTER[a.cluster] || a.cluster} · ${a.app}`, KMEAN[a.status]];
+  a.mem.forEach(x => lines.push(`Memory: ${x.alert}, ${x.what} (since ${fmt(x.since)})`));
+  a.cpu.forEach(x => lines.push(`CPU: ${x.what} (since ${fmt(x.since)})`));
+  if (a.tag) lines.push(`New tag ${a.tag.version} on ${a.tag.deploys.join(", ")} at ${fmt(a.tag.at)}`);
+  return lines.join("\n");
+}
+function kEvent(e){
+  const what = e.kind === "tag" ? `New tag: ${e.what}`
+    : `${e.firing ? "" : "Resolved: "}${e.kind === "cpu" ? "CPU throttling" : "Memory, " + e.alert}${e.what && !/^Processes experience/.test(e.what) && e.what !== e.alert ? ": " + e.what : ""}`;
+  return `<li class="${e.firing ? "" : "off"}"><span class="${e.firing ? "k-" + e.kind : "k-ok"}" title="${esc(e.firing ? KMEAN[e.kind] : "Resolved: the alert stopped firing.")}">${e.firing ? KI[e.kind] : KI.ok}</span>
+    <span>${esc(what)}<br><small title="${esc(fmt(e.at))}">${ago(e.at)}</small></span>${e.link ? `<a href="${esc(e.link)}" target="_blank" rel="noopener" title="Open this message in Slack">Slack</a>` : ""}</li>`;
+}
+function kApp(a){
+  const k = a.cluster + "|" + a.app, d = kDetail(a);
+  return `<details data-k="${esc(k)}"${K.open.has(k) ? " open" : ""}><summary title="${esc(kTitle(a) + "\nClick for the last events.")}">
+    <span class="k-${a.status}">${KI[a.status]}</span><span>${esc(a.app)}${d ? ` <small>${esc(d)}</small>` : ""}</span><small>${a.events[0] ? ago(a.events[0].at) : ""}</small></summary>
+    <ol>${a.events.map(kEvent).join("") || "<li>No events yet.</li>"}</ol></details>`;
+}
+function kClusters(d){
+  const names = d.channels.map(c => /^(uk|us|eu)/i.exec(c)?.[1].toUpperCase() || c);
+  return [...new Set([...names, ...d.apps.map(a => a.cluster)])];
+}
+function renderK8sButton(){
+  const d = K.data, btn = $("k8s-btn"), n = {mem:0, cpu:0, tag:0};
+  d.apps.forEach(a => { if (a.status in n) n[a.status]++; });
+  const hot = Object.entries(n).filter(([, c]) => c);
+  const sum = hot.map(([k, c]) => `${c} app${c > 1 ? "s" : ""} ${KCOUNT[k]}`).join(", ") || "All apps healthy";
+  btn.innerHTML = `${KI.cluster}Clusters ${hot.length
+    ? hot.map(([k, c]) => `<span class="kn k-${k}">${KI[k]}${c}</span>`).join("")
+    : `<span class="kn k-ok">${KI.ok}</span>`}`;
+  btn.title = `${sum}${d.error ? "\nNot updating: " + d.error : ""}\n\n${Object.values(KMEAN).join("\n")}\n\nClick to see each app.`;
+  btn.setAttribute("aria-label", `Clusters: ${sum}`);
+}
+function renderK8sList(){
+  const d = K.data, q = K.q.trim().toLowerCase(), showAll = K.all || q;
+  let html = d.error ? `<div class="kp-err">Cluster alerts are not updating: ${esc(d.error)}</div>` : "", hidden = 0;
+  kClusters(d).forEach(c => {
+    const list = d.apps.filter(a => a.cluster === c && (!q || a.app.toLowerCase().includes(q)));
+    const shown = list.filter(a => showAll || a.status !== "ok");
+    hidden += list.length - shown.length;
+    html += `<div class="kp-cl" title="${esc((KCLUSTER[c] || c) + ", from #" + (d.channels.find(n => n.toUpperCase().startsWith(c)) || "?"))}">${esc(c)}</div>`;
+    html += shown.map(kApp).join("") || `<div class="kp-empty">${q ? "No app matches." : list.length ? "All apps healthy." : "No CPU, memory or new-tag event yet."}</div>`;
+  });
+  if (!q && (hidden || K.all)) html += `<button class="btn text sm sl kp-more" data-more="${K.all ? 0 : 1}">${K.all ? "Hide healthy apps" : `Show ${hidden} healthy app${hidden > 1 ? "s" : ""}`}</button>`;
+  $("k8s-list").innerHTML = html;
+}
+function renderK8sTools(){
+  const on = kNotifyOn(), b = $("k8s-bell");
+  b.innerHTML = on ? KI.bell : KI.bellOff; b.setAttribute("aria-pressed", on);
+  b.title = on ? "Desktop notifications are on for new tags, CPU and memory alerts. Click to turn off." : "Turn on desktop notifications for new tags, CPU and memory alerts.";
+}
+function renderK8s(){
+  const d = K.data;
+  $("k8s-wrap").hidden = !d || !d.channels.length;
+  if ($("k8s-wrap").hidden) return;
+  if (!$("k8s-list")) {
+    $("k8s-panel").innerHTML = `<div class="kp-h"><h4>Clusters</h4>
+      <button class="icon-btn sl" id="k8s-bell" aria-label="Desktop notifications"></button>
+      <button type="button" class="icon-btn sl kp-help" aria-expanded="false" aria-label="What the icons mean" data-help="${esc("What the icons mean\n\n" + Object.values(KMEAN).join("\n") + "\n\nUpdates every 10 minutes. Tap an app for its details.")}" title="What the icons mean">${KI.help}</button></div>
+      <input id="k8s-q" type="search" placeholder="Find an app" aria-label="Find an app" autocomplete="off"><div id="k8s-list"></div>`;
+    $("k8s-q").addEventListener("input", e => { K.q = e.target.value; renderK8sList(); });
+  }
+  renderK8sButton(); renderK8sTools(); renderK8sList();
+}
+function kLine({a, e}){
+  const what = e.kind === "tag" ? "new tag " + e.what.split(" to ").pop()
+    : e.kind === "cpu" ? `CPU throttling ${kPct(e.what)}`.trim() : "memory alert " + e.alert;
+  return {who: `${a.cluster} · ${a.app}`, what};
+}
+function kNotify(d){
+  // only alerts still firing: a FIRING followed by RESOLVED in the same poll stays quiet
+  const evs = d.apps.flatMap(a => a.events.filter(e => e.seq > K.seq && e.firing && (e.kind === "tag" || a[e.kind].some(x => x.alert === e.alert))).map(e => ({a, e})))
+    .sort((x, y) => x.e.seq - y.e.seq);
+  K.seq = d.seq; kLS("k8sSeq", String(d.seq));
+  if (!evs.length) return;
+  const lines = evs.map(kLine), text = l => `${l.who}: ${l.what}`;
+  snack(lines.length === 1 ? text(lines[0]) : `${lines.length} cluster updates: ${lines.slice(-3).map(text).join("; ")}`);
+  const b = $("k8s-btn"); b.classList.remove("fresh"); void b.offsetWidth; b.classList.add("fresh");
+  if (kNotifyOn()) lines.slice(-4).forEach((l, i) => new Notification(l.who, {body: l.what, tag: `k8s-${evs[evs.length - Math.min(4, evs.length) + i].e.seq}`}));
+}
+async function refreshK8s(){
+  try { K.data = await get("/api/k8s"); } catch { return; }
+  if (K.seq === null) K.seq = Number(kLS("k8sSeq") ?? K.data.seq);  // first visit: don't replay old events
+  if (K.data.seq < K.seq) K.seq = 0;  // server state was reset
+  kNotify(K.data);
+  renderK8s();
+}
+const setK8sPop = open => { $("k8s-panel").classList.toggle("open", open); $("k8s-btn").setAttribute("aria-expanded", open); if (open) setPop(false); };
+$("k8s-btn").addEventListener("click", () => setK8sPop(!$("k8s-panel").classList.contains("open")));
+$("k8s-panel").addEventListener("toggle", e => { const k = e.target.dataset?.k; if (k) e.target.open ? K.open.add(k) : K.open.delete(k); }, true);
+$("k8s-panel").addEventListener("click", async e => {
+  const m = e.target.closest("[data-more]");
+  if (m) { K.all = m.dataset.more === "1"; renderK8sList(); return; }
+  if (!e.target.closest("#k8s-bell")) return;
+  if (!("Notification" in window)) return snack("This browser can't show desktop notifications.", {err:true});
+  if (kNotifyOn()) { kLS("k8sNotify", "0"); snack("Desktop notifications off"); }
+  else if ((await Notification.requestPermission()) === "granted") { kLS("k8sNotify", "1"); snack("Desktop notifications on for new tags, CPU and memory alerts"); }
+  else snack("Notifications are blocked for this site. Allow them in the browser's site settings.", {err:true});
+  renderK8sTools();
+});
+document.addEventListener("click", e => { if (!e.target.closest("#k8s-wrap")) setK8sPop(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("k8s-panel").classList.contains("open")) { setK8sPop(false); $("k8s-btn").focus(); } });
+
+// ---- PR reviews: chip + drop-down. Reviews come from the /review-prs loop's own state; sessions from prrun.py ----
+const PI = {
+  pr: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3a3 3 0 0 0-1 5.83v6.34a3 3 0 1 0 2 0V8.83A3 3 0 0 0 6 3zm0 2a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm0 12a1 1 0 1 1 0 2 1 1 0 0 1 0-2zm13-1.83V9a4 4 0 0 0-4-4h-1.17l1.58-1.59L14 2l-4 4 4 4 1.41-1.41L13.83 7H15a2 2 0 0 1 2 2v6.17a3 3 0 1 0 2 0zM18 19a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>`,
+  ok: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>`,
+  no: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>`,
+  fail: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>`,
+  run: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9"/></svg>`,
+  wait: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>`,
+  done: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>`,
+};
+const PMEAN = {
+  ok: "Green tick: approved. The review found no blocker or major issue.",
+  no: "Amber pencil: changes requested. The review comment lists what to fix.",
+  run: "Spinning ring: being reviewed now.",
+  wait: "Clock: waiting for the running session to finish first.",
+  fail: "Red mark: the review session failed. Open it for the reason.",
+};
+const PTAG = {blocker: "Must be fixed before merge", major: "Should be fixed before merge", minor: "Worth fixing, not blocking", nit: "Cosmetic"};
+const PSCHEDULE = "Automatic reviews run every 20 minutes on weekdays from 07:00 to 19:40, and every 4 hours at night and at weekends.";
+const P = {data:null, open:new Set(), seen:null, html:{}, logs:{}, dms:new Set(), err:"", q:"", infoRetry:false};
+const prHref = r => r.url || `https://bitbucket.org/${P.data?.workspace}/${r.repo}/pull-requests/${r.id}`;
+const prLive = d => d.runs.filter(r => r.status === "running" || r.status === "queued");
+const prMatch = (...parts) => { const q = P.q.trim().toLowerCase(); return !q || q.split(/\s+/).every(w => parts.join(" ").toLowerCase().includes(w)); };
+const prWho = r => r.author ? `by ${r.author}` : "";
+const prTags = r => {
+  const st = r.approved ? `<span class="pt pt-ok">Approved</span>` : `<span class="pt pt-no">Changes requested</span>`;
+  return st + Object.entries(r.tags || {}).map(([k, n]) => `<span class="pt pt-${k}" title="${esc(`${n} ${k}${n > 1 ? "s" : ""}: ${PTAG[k]}`)}">${n} ${k}</span>`).join("");
+};
+const prSession = (name, run) => name
+  ? `<span class="pr-sess" title="Claude session name. Find it with claude --resume.">${esc(name)}</span>`
+  : `<span class="pr-sess off" title="This review was written by a session not started from here, such as the interactive /loop session.">interactive /loop session</span>`;
+const prLogBtn = run => run ? `<button class="btn sm sl" data-log="${esc(run)}" aria-expanded="${!!P.logs[run]}">${P.logs[run] ? "Hide log" : "Session log"}</button>` : "";
+const prLogBox = run => P.logs[run] ? `<pre class="pr-log" data-logbox="${esc(run)}" tabindex="0" aria-label="Session log">${esc(P.logs[run])}</pre>` : "";
+const prDM = m => `<div class="pr-dm"><span class="pr-meta">Slack DM to ${esc(m.to_name || m.to)} at ${esc(clock(m.at))}</span><div class="pr-dmtext">${esc(m.text)}</div></div>`;
+
+function prReviewing(x){
+  return `<div class="pr-runrow" role="status" title="${esc(PMEAN.run)}"><span class="p-run">${PI.run}</span>
+    <span class="pr-line"><span><a href="${esc(prHref(x))}" target="_blank" rel="noopener">${esc(x.repo)} <b>#${esc(x.id)}</b></a>${x.title ? ` <small>${esc(x.title)}</small>` : ""}</span>
+    <small class="pr-sub">${esc(prWho(x))}${x.author ? " · " : ""}${prSession(x.session)}</small></span><small>${ago(x.since)}</small></div>`;
+}
+function prIdle(r){  // a live session with no PR agent out yet: it is reading Teams and Bitbucket, or waiting its turn
+  const st = r.status === "running" ? "run" : "wait", what = r.repo ? `${r.repo} #${r.pr}` : "Scheduled sweep";
+  const doing = r.status === "queued" ? "waiting for the running session" : r.prs.length ? "posting comments and Slack DMs" : "checking Teams and Bitbucket for PRs";
+  return `<div class="pr-runrow" role="status" title="${esc(PMEAN[st])}"><span class="p-${st}">${PI[st]}</span>
+    <span class="pr-line"><span>${esc(what)} <small>${esc(doing)}</small></span><small class="pr-sub">${r.session ? prSession(r.session) : ""}</small></span><small>${ago(r.started || r.queued)}</small></div>`;
+}
+function prReview(r){
+  const k = "r|" + r.key, st = r.approved ? "ok" : "no", c = P.html[r.comment_id], dm = P.dms.has(r.key);
+  const label = r.approved ? "Approved" : "Changes requested";
+  const dmTip = r.messages?.length ? r.messages.map(m => `To ${m.to_name || m.to}:\n${m.text}`).join("\n\n") : "";
+  return `<details data-k="${esc(k)}"${P.open.has(k) ? " open" : ""}><summary title="${esc(`${label}: ${r.repo} #${r.id}${r.branch ? " into " + r.branch : ""}${r.title ? "\n" + r.title : ""}\nClick for the verdict, the posted comment and the Slack DM.`)}">
+    <span class="p-${st}" aria-label="${label}">${PI[st]}</span>
+    <span class="pr-line"><span>${esc(r.repo)} <b>#${esc(r.id)}</b> ${prTags(r)}</span><small class="pr-sub">${esc([r.author, r.title].filter(Boolean).join(" · ") || r.verdict)}</small></span>
+    <small title="${esc(fmt(r.reviewed_at))}">${ago(r.reviewed_at)}</small></summary>
+    <div class="pr-body">
+      <p class="pr-verdict">${esc(r.verdict || label)}</p>
+      <span class="pr-meta">${esc([r.branch && "into " + r.branch, prWho(r), r.times > 1 && `reviewed ${r.times} times today`].filter(Boolean).join(" · "))}${r.branch || r.author || r.times > 1 ? " · " : ""}${prSession(r.session)}</span>
+      <div class="pr-acts">
+        <a class="btn sm sl" href="${esc(prHref(r))}" target="_blank" rel="noopener" title="Open the pull request in Bitbucket">Open PR</a>
+        ${r.comment_id ? `<button class="btn sm sl" data-cmt="${esc(r.comment_id)}" data-repo="${esc(r.repo)}" data-pr="${esc(r.id)}" aria-expanded="${!!c}">${c ? "Hide comment" : "Show comment"}</button>` : ""}
+        ${r.messages?.length ? `<button class="btn sm sl" data-dm="${esc(r.key)}" aria-expanded="${dm}" title="${esc(dmTip)}">${dm ? "Hide Slack DM" : "Slack DM"}</button>` : ""}
+        ${prLogBtn(r.run)}
+        <button class="btn sm sl" data-again="${esc(prHref(r))}" title="Start a fresh review of this PR now">Review again</button>
+      </div>
+      ${c ? `<div class="pr-comment">${c}</div>` : ""}
+      ${dm ? r.messages.map(prDM).join("") : ""}
+      ${prLogBox(r.run)}
+    </div></details>`;
+}
+function prRun(r){
+  const k = "x|" + r.id, live = r.status === "running" || r.status === "queued", fail = r.status === "failed";
+  const st = live ? (r.status === "running" ? "run" : "wait") : fail ? "fail" : "done";
+  const what = r.repo ? `${r.repo} #${r.pr}` : r.trigger === "cron" ? "scheduled" : "manual";
+  const facts = [what, live ? (r.status === "running" ? "running" : "queued") : `${r.prs.length} ${r.session?.startsWith("unnamed") ? "PRs mentioned" : "reviewed"}`, r.messages.length && `${r.messages.length} Slack DM${r.messages.length > 1 ? "s" : ""}`, fail && "failed"].filter(Boolean).join(" · ");
+  return `<details data-k="${esc(k)}"${P.open.has(k) ? " open" : ""}><summary title="${esc(`${r.session || "Session"}: ${facts}. Click for its summary and log.`)}">
+    <span class="p-${st === "done" ? "ok" : st}">${PI[st]}</span>
+    <span class="pr-line"><span class="pr-sess">${esc(r.session || r.id)}</span><small class="pr-sub">${esc(facts)}</small></span>
+    <small title="${esc(fmt(r.ended || r.started || r.queued))}">${ago(r.ended || r.started || r.queued)}</small></summary>
+    <div class="pr-body">
+      ${r.prs.length ? `<span class="pr-meta">PRs: ${r.prs.map(k => `<a href="${esc(prHref({repo: k.split("#")[0], id: k.split("#")[1]}))}" target="_blank" rel="noopener">${esc(k.replace("#", " #"))}</a>`).join(", ")}</span>` : ""}
+      ${r.denied?.length ? `<span class="pr-meta">Blocked tools: ${esc([...new Set(r.denied)].join(", "))}</span>` : ""}
+      ${r.cost != null ? `<span class="pr-meta">Cost $${Number(r.cost).toFixed(2)}${r.started && r.ended ? ` · ${Math.max(1, Math.round((new Date(r.ended) - new Date(r.started)) / 60000))} min` : ""}</span>` : ""}
+      ${r.summary ? `<pre class="pr-comment">${esc(r.summary)}</pre>` : ""}
+      <div class="pr-acts">${prLogBtn(r.log ? r.id : null)}</div>
+      ${r.messages.map(prDM).join("")}
+      ${prLogBox(r.id)}
+    </div></details>`;
+}
+function renderPrButton(){
+  const d = P.data, b = $("pr-btn"), ok = d.reviews.filter(r => r.approved).length, no = d.reviews.length - ok, act = d.reviewing.length || prLive(d).length;
+  const sum = `${ok} approved, ${no} with changes requested in the last 24 hours${d.reviewing.length ? `; ${d.reviewing.length} being reviewed now` : prLive(d).length ? "; a review session is running" : ""}`;
+  b.innerHTML = `${PI.pr}Reviews ${act ? `<span class="kn p-run">${PI.run}${act}</span>` : ""}<span class="kn p-ok">${PI.ok}${ok}</span>${no ? `<span class="kn p-no">${PI.no}${no}</span>` : ""}`;
+  b.title = `${sum}\n\n${Object.values(PMEAN).join("\n")}\n\nClick to see them or review a PR.`;
+  b.setAttribute("aria-label", `PR reviews: ${sum}`);
+}
+function renderPrList(){
+  const d = P.data, live = prLive(d);
+  const now = d.reviewing.filter(x => prMatch(x.key, x.title, x.author, x.session));
+  const idle = live.filter(r => !r.active.length && prMatch(r.session, r.repo, r.pr, "scheduled"));
+  const rv = d.reviews.filter(r => prMatch(r.key, r.repo, "#" + r.id, r.title, r.author, r.verdict, r.branch, r.session, r.approved ? "approved" : "changes requested", Object.keys(r.tags || {}).join(" ")));
+  const rs = d.runs.filter(r => prMatch(r.session, r.trigger === "cron" ? "scheduled" : "manual", r.status, r.prs.join(" ")));
+  const scroll = Object.fromEntries([...$("pr-list").querySelectorAll("[data-logbox]")].map(e => [e.dataset.logbox, e.scrollTop]));
+  let html = P.err ? `<div class="kp-err pr-err" role="alert">${esc(P.err)}</div>` : "";
+  if (now.length || idle.length) html += `<div class="kp-cl" title="${esc(PMEAN.run)}">Reviewing now</div>` + now.map(prReviewing).join("") + idle.map(prIdle).join("");
+  html += `<div class="kp-cl" title="Reviews drop off this list 24 hours after they were posted.">Reviewed in the last 24 hours</div>`;
+  html += rv.map(prReview).join("") || `<div class="kp-empty">${P.q ? "No review matches that search." : "No PR reviewed in the last 24 hours."}</div>`;
+  html += `<details class="pr-sessions" data-k="sessions"${P.open.has("sessions") ? " open" : ""}><summary title="Every review session from the last 24 hours, scheduled and manual, with its log. Logs are kept 5 days."><span>${PI.wait}</span><span>Sessions <small>${rs.length} in the last 24 hours</small></span><small></small></summary>
+    ${rs.map(prRun).join("") || `<div class="kp-empty">No session in the last 24 hours.</div>`}
+    <div class="pr-acts pr-cronlog">${prLogBtn("cron").replace("Session log", "Schedule log")}</div>${prLogBox("cron")}</details>`;
+  const c = d.last_cron;
+  html += `<p class="pr-foot">${esc(PSCHEDULE)}${c ? ` Last scheduled session ${c.status === "running" ? "started" : "finished"} ${ago(c.ended || c.started || c.queued)}${c.status === "failed" ? " and failed" : ""}.` : ""}</p>`;
+  $("pr-list").innerHTML = html;
+  for (const [id, top] of Object.entries(scroll)) { const e = $("pr-list").querySelector(`[data-logbox="${CSS.escape(id)}"]`); if (e) e.scrollTop = top; }
+}
+function renderPrs(){
+  const d = P.data;
+  $("pr-wrap").hidden = !d?.repos?.length;  // PR reviews not set up on this machine: no chip
+  if (!d?.repos?.length) return;
+  if (!$("pr-list")) {
+    $("pr-panel").innerHTML = `<div class="kp-h"><h4>PR reviews</h4>
+      <button type="button" class="icon-btn sl kp-help" aria-expanded="false" aria-label="What the icons mean" data-help="${esc("What the icons mean\n\n" + Object.values(PMEAN).join("\n") + "\n\n" + PSCHEDULE + "\nEach review is a fresh Claude session named pr-review-<date and time> that closes when it is done.")}" title="What the icons mean">${KI.help}</button></div>
+      <form class="pr-form" id="pr-form" autocomplete="off">
+        <input id="pr-url" type="url" placeholder="Paste a Bitbucket PR link" aria-label="Pull request link" required spellcheck="false">
+        <button class="btn filled sm sl" type="submit">Review</button></form>
+      <p class="pr-hint">Starts a review now, even if the PR was reviewed before.</p>
+      <label class="pr-search">${icon.search}<input id="pr-q" type="search" placeholder="Search PRs, authors, sessions" aria-label="Search reviews"></label>
+      <div id="pr-list"></div>`;
+    $("pr-form").addEventListener("submit", e => { e.preventDefault(); prStart($("pr-url").value); });
+    $("pr-q").addEventListener("input", e => { P.q = e.target.value; renderPrList(); });
+  }
+  renderPrButton(); renderPrList();
+}
+async function prStart(url){
+  url = url.trim();
+  if (!/^https?:\/\/(www\.)?bitbucket\.org\/[\w.-]+\/[\w.-]+\/pull-requests\/\d+/.test(url)) {
+    P.err = "Paste the link of a Bitbucket pull request, like https://bitbucket.org/<workspace>/<repo>/pull-requests/123";
+    renderPrList(); $("pr-url").focus(); return;
+  }
+  P.err = "";
+  let r;
+  try { r = await post("/api/prs/review", {url}); }
+  catch (e) { P.err = `Couldn't start the review: ${e.message}`; renderPrList(); return; }
+  snack(r.queued ? `Review of ${r.repo} #${r.pr} queued. It starts within a minute.` : `Review of ${r.repo} #${r.pr} started. It shows under Reviewing now.`);
+  $("pr-url").value = "";
+  setTimeout(refreshPrs, 1500);
+}
+function prNotify(d){
+  const keys = new Map(d.reviews.map(r => [r.key, r.reviewed_at]));
+  if (P.seen) {
+    const fresh = d.reviews.filter(r => !P.seen.has(r.key) || P.seen.get(r.key) < r.reviewed_at);
+    if (fresh.length) {
+      const t = r => `${r.repo} #${r.id} ${r.approved ? "approved" : "needs changes"}`;
+      snack(fresh.length === 1 ? `Reviewed: ${t(fresh[0])}` : `${fresh.length} PRs reviewed: ${fresh.slice(0, 3).map(t).join("; ")}`);
+      const b = $("pr-btn"); b.classList.remove("fresh"); void b.offsetWidth; b.classList.add("fresh");
+    }
+  }
+  P.seen = keys;
+}
+async function prLoadLog(id){
+  try { const l = await get(`/api/prs/log?id=${encodeURIComponent(id)}`); P.logs[id] = (l.cut ? "… (earlier lines cut)\n" : "") + (l.text || "The log is empty."); }
+  catch (err) { P.logs[id] = `Couldn't load the log: ${err.message}`; }
+}
+async function refreshPrs(){
+  try { P.data = await get("/api/prs"); } catch { return; }
+  prNotify(P.data);
+  const live = new Set(prLive(P.data).map(r => r.id).concat("cron"));  // open logs of live sessions follow along
+  await Promise.all(Object.keys(P.logs).filter(id => live.has(id)).map(prLoadLog));
+  renderPrs();
+  if (P.data.info_pending && !P.infoRetry) { P.infoRetry = true; setTimeout(() => { P.infoRetry = false; refreshPrs(); }, 4000); }  // authors and titles arrive from Bitbucket
+}
+const setPrPop = open => { $("pr-panel").classList.toggle("open", open); $("pr-btn").setAttribute("aria-expanded", open); if (open) { setPop(false); setK8sPop(false); } };
+$("pr-btn").addEventListener("click", () => setPrPop(!$("pr-panel").classList.contains("open")));
+$("k8s-btn").addEventListener("click", () => setPrPop(false));
+$("pr-panel").addEventListener("toggle", e => { const k = e.target.dataset?.k; if (k) e.target.open ? P.open.add(k) : P.open.delete(k); }, true);
+$("pr-panel").addEventListener("click", async e => {
+  const again = e.target.closest("[data-again]");
+  if (again) return prStart(again.dataset.again);
+  const dm = e.target.closest("[data-dm]");
+  if (dm) { P.dms.has(dm.dataset.dm) ? P.dms.delete(dm.dataset.dm) : P.dms.add(dm.dataset.dm); return renderPrList(); }
+  const lg = e.target.closest("[data-log]");
+  if (lg) {
+    const id = lg.dataset.log;
+    if (P.logs[id]) { delete P.logs[id]; return renderPrList(); }
+    lg.disabled = true; lg.textContent = "Loading…";
+    await prLoadLog(id); renderPrList();
+    const box = $("pr-list").querySelector(`[data-logbox="${CSS.escape(id)}"]`); if (box) box.scrollTop = box.scrollHeight;  // newest lines first in view
+    return;
+  }
+  const b = e.target.closest("[data-cmt]");
+  if (!b) return;
+  const id = b.dataset.cmt;
+  if (P.html[id]) { delete P.html[id]; return renderPrList(); }
+  b.disabled = true; b.textContent = "Loading…";
+  try {
+    const c = await get(`/api/prs/comment?repo=${encodeURIComponent(b.dataset.repo)}&pr=${encodeURIComponent(b.dataset.pr)}&cid=${encodeURIComponent(id)}`);
+    P.html[id] = safe(c.html) || "<p>The comment is empty.</p>";
+  } catch (err) { P.html[id] = `<p>Couldn't load the comment: ${esc(err.message)}</p>`; }
+  renderPrList();
+});
+document.addEventListener("click", e => { if (!e.target.closest("#pr-wrap")) setPrPop(false); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("pr-panel").classList.contains("open")) { setPrPop(false); $("pr-btn").focus(); } });
+
+refresh();
+setInterval(refresh, 30000);
+refreshK8s();
+setInterval(refreshK8s, 30000);
+refreshPrs();
+setInterval(refreshPrs, 30000);
+</script>
+</body>
+</html>
