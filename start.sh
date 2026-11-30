@@ -105,6 +105,7 @@ check_reviews() {  # sets MISSING; installs the review files unless --check
   link pr-reviewer.md "$HOME/.claude/agents/pr-reviewer.md"
   link bb.sh "$PR_DIR/bb.sh"
   link writing-rules.md "$PR_DIR/writing-rules.md"
+  link state.sh "$PR_DIR/state.sh"
   if [[ ! -f "$CFG" ]]; then
     if [[ "$MODE" == --check ]]; then miss "$CFG (./start.sh creates it from review/config.example.json)"
     else mkdir -p "$PR_DIR"; cp "$DIR/review/config.example.json" "$CFG"

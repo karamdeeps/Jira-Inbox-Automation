@@ -73,7 +73,7 @@ def reviews(now):
         k = f"{r.get('repo')}#{r.get('id')}"
         prev = latest.get(k)
         if not prev or r["reviewed_at"] >= prev["reviewed_at"]:
-            latest[k] = {"key": k, "repo": r.get("repo"), "id": r.get("id"), "url": r.get("url"), "approved": bool(r.get("approved")),
+            latest[k] = {"key": k, "repo": r.get("repo"), "id": r.get("id"), "url": r.get("url") if str(r.get("url") or "").startswith("https://bitbucket.org/") else None, "approved": bool(r.get("approved")),
                          "verdict": r.get("verdict") or "", "branch": r.get("dest_branch") or "", "author": r.get("author") or "",
                          "tags": tags(r), "comment_id": r.get("comment_id"), "reviewed_at": r["reviewed_at"],
                          "times": (prev or {}).get("times", 0) + 1}

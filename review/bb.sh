@@ -6,12 +6,13 @@
 #   bb.sh info      <repo> <pr_id>     PR metadata as JSON (id/title/state/author/head/...)
 #   bb.sh approved  <repo> <pr_id>     "true"/"false": have I (the token's account) approved?
 #   bb.sh diff      <repo> <pr_id>     unified diff (truncated to DIFF_MAX_BYTES, default 200000)
+#   bb.sh diff-to   <repo> <pr_id> <file under /tmp>   whole diff saved to a file, for large PRs
 #   bb.sh diffstat  <repo> <pr_id>     changed files, one per line
 #   bb.sh comments  <repo> <pr_id>     TSV of comments, oldest first: id, created_on, author, first line
 #   bb.sh last-comment-id <repo> <pr_id>
-#   bb.sh comment   <repo> <pr_id> -   post a comment, body read from stdin
-#   bb.sh inline-comment <repo> <pr_id> <path> <line> -
-#                                      post an inline comment at <path>:<line> of the PR head, body from stdin
+#   bb.sh comment   <repo> <pr_id> </tmp/file | ->   post a comment, body from the file or stdin
+#   bb.sh inline-comment <repo> <pr_id> <path> <line> </tmp/file | ->
+#                                      post an inline comment at <path>:<line> of the PR head
 #   bb.sh approve   <repo> <pr_id>     approve the PR
 #   bb.sh unapprove <repo> <pr_id>     withdraw my approval
 #   bb.sh open-for-me [hours]          TSV of OPEN PRs across the configured repos where I am a
@@ -106,6 +107,33 @@ if [[ "$cmd" == "open-for-me" ]]; then
   exit 0
 fi
 
+# Arguments can come from text in a PR, so only act on configured repos and well-formed ids.
+if [[ -n "${2:-}" ]] && ! jq -e --arg r "$2" '(.bitbucket.repos // []) | index($r)' "$CFG" >/dev/null 2>&1; then
+  echo "ERROR: repo '$2' is not in .bitbucket.repos of $CFG" >&2; exit 64
+fi
+if [[ "$cmd" == file ]]; then
+  [[ "${3:-}" =~ ^[0-9a-f]{7,40}$ ]] || { echo "ERROR: file needs a commit hash" >&2; exit 64; }
+  [[ -n "${4:-}" && "${4}" != *[%?#]* && "/${4}/" != */../* && "/${4}/" != */./* ]] \
+    || { echo "ERROR: file needs a path inside the repo (no .., ., %, ? or #)" >&2; exit 64; }
+elif [[ -n "${2:-}" ]]; then
+  [[ "${3:-}" =~ ^[0-9]+$ ]] || { echo "ERROR: pr id must be a number" >&2; exit 64; }
+fi
+if [[ "$cmd" == diff-to && ! "${4:-}" =~ ^/tmp/[A-Za-z0-9._-]+$ ]]; then
+  echo "ERROR: diff-to writes only to a plain file name under /tmp" >&2; exit 64
+fi
+if [[ "$cmd" == inline-comment && ( "${4:-}" == *%* || "/${4:-}/" == */../* ) ]]; then
+  echo "ERROR: inline-comment path must be inside the repo" >&2; exit 64
+fi
+
+# Comment text comes from a file under /tmp (written with the Write tool) or from stdin with "-",
+# so review markdown never has to survive shell quoting.
+read_body() {
+  if [[ -n "${1:-}" && "$1" != - ]]; then
+    [[ "$1" =~ ^/tmp/[A-Za-z0-9._-]+$ && -f "$1" ]] || { echo "ERROR: body file must be an existing file directly under /tmp" >&2; exit 64; }
+    cat "$1"
+  else cat; fi
+}
+
 # Read a file at the PR head before claiming what it contains: a local checkout is on some other branch.
 if [[ "$cmd" == "file" ]]; then
   repo="${2:?repo required}"; commit="${3:?commit required}"; path="${4:?path required}"
@@ -141,6 +169,10 @@ case "$cmd" in
     call GET "${API}/${repo}/pullrequests/${pr}/diff" | head -c "$DIFF_MAX_BYTES"
     ;;
 
+  diff-to)
+    call GET "${API}/${repo}/pullrequests/${pr}/diff" > "$4" && wc -c < "$4"
+    ;;
+
   comments)
     # A reply does not move the head commit, so the loop reads comments to notice it.
     call GET "${API}/${repo}/pullrequests/${pr}/comments?pagelen=50&sort=created_on" \
@@ -160,9 +192,8 @@ case "$cmd" in
     ;;
 
   comment)
-    # Body on stdin so review markdown never has to survive shell quoting.
     body="$(mktemp)"; payload="$(mktemp)"
-    cat > "$body"
+    read_body "${4:-}" > "$body"
     jq -Rs '{content: {raw: .}}' < "$body" > "$payload"
     call POST "${API}/${repo}/pullrequests/${pr}/comments" "$payload" \
       | jq -r '"posted comment id=\(.id) \(.links.html.href // "")"'
@@ -175,8 +206,9 @@ case "$cmd" in
     # inline.to = a line on the post-change side, i.e. the line number in the file at the head commit.
     path="${4:?path required}"
     line="${5:?line required}"
+    [[ "$line" =~ ^[0-9]+$ ]] || { echo "ERROR: line must be a number" >&2; exit 64; }
     body="$(mktemp)"; payload="$(mktemp)"
-    cat > "$body"
+    read_body "${6:-}" > "$body"
     jq -Rs --arg path "$path" --arg line "$line" \
       '{content: {raw: .}, inline: {path: $path, to: ($line|tonumber)}}' \
       < "$body" > "$payload"

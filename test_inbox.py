@@ -103,6 +103,7 @@ SLACK = {
     ]),
 }
 SLACK_POSTS = []
+BB_COMMENTS = []
 PT_EVENTS = [
     {"id": "9001", "received_at": ts(50).replace(".000+0000", "Z"), "source_name": "uk-web-prod-1", "program": "web",
      "severity": "Error", "message": "Database connection failed: timeout after 30s (pool 4)"},
@@ -224,6 +225,9 @@ class FakeJira(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         p = urlparse(self.path).path
+        if p.startswith("/bb/") and p.endswith("/comments"):
+            BB_COMMENTS.append(body)
+            return self.reply({"id": 990 + len(BB_COMMENTS), "links": {"html": {"href": "x"}}})
         if p == "/slack/chat.postMessage":
             SLACK_POSTS.append(body)
             return self.reply({"ok": True, "ts": "1.1"})
@@ -768,6 +772,49 @@ class Reviews(unittest.TestCase):
         rows = bb("open-for-me", "24").stdout.splitlines()
         self.assertEqual([r.split("\t")[:3] for r in rows[1:]], [["api-server", "8158", "abc123"]])
         self.assertEqual(bb("info", "api-server", "1", INBOX_CREDENTIALS="/nonexistent").returncode, 78)
+        # arguments may come from PR text: unconfigured repos, bad ids and path traversal are refused
+        self.assertEqual(bb("comment", "other-repo", "1", "-").returncode, 64)
+        self.assertEqual(bb("info", "api-server", "1;id").returncode, 64)
+        self.assertEqual(bb("file", "api-server", "abc1234", "../../etc").returncode, 64)
+        body = Path("/tmp") / f"bbtest-{os.getpid()}.md"
+        body.write_text("**Clean**: 0 blocker")
+        try:
+            r = bb("comment", "api-server", "8158", str(body))
+            self.assertEqual((r.returncode, BB_COMMENTS[-1]["content"]["raw"]), (0, "**Clean**: 0 blocker"))
+            r = bb("inline-comment", "api-server", "8158", "a.py", "12", str(body))
+            self.assertEqual((r.returncode, BB_COMMENTS[-1]["inline"]), (0, {"path": "a.py", "to": 12}))
+        finally:
+            body.unlink()
+        self.assertEqual(bb("comment", "api-server", "8158", "/etc/passwd").returncode, 64)  # body files only from /tmp
+        self.assertEqual(bb("diff-to", "api-server", "8158", "/home/x.diff").returncode, 64)
+        self.assertEqual(bb("diff-to", "api-server", "../../x", "/tmp/a.diff").returncode, 64)  # id checked for every command
+        self.assertEqual(bb("file", "api-server", "abc1234", "a.py?x=1").returncode, 64)
+        self.assertEqual(bb("file", "api-server", "abc1234", "%2e%2e/x").returncode, 64)
+
+    def test_state_helper(self):
+        state, cfg = Path(TMP) / "st.json", Path(TMP) / "st-config.json"
+        cfg.write_text('{"bitbucket": {"repos": ["a", "b"]}}')
+        sh = lambda *a, inp="": subprocess.run([str(Path(__file__).parent / "review" / "state.sh"), *a], input=inp,
+                                               env={**os.environ, "PR_REVIEW_STATE": str(state), "PR_REVIEW_CONFIG": str(cfg)},
+                                               capture_output=True, text=True, timeout=30)
+        self.assertEqual(sh("upsert", inp='{"repo": "a", "id": 1, "verdict": "old"}').stdout.strip(), "1")
+        f = Path("/tmp") / f"sttest-{os.getpid()}.json"
+        f.write_text('[{"repo": "a", "id": 1, "verdict": "new"}, {"repo": "b", "id": 1}]')
+        try:
+            self.assertEqual(sh("upsert", str(f)).returncode, 0)
+        finally:
+            f.unlink()
+        self.assertEqual([(e["repo"], e.get("verdict")) for e in json.loads(state.read_text())["reviewed"]],
+                         [("a", "new"), ("b", None)])  # replaced by repo + id, not duplicated
+        self.assertEqual(sh("upsert", inp='{"id": 2}').returncode, 65)
+        # entries come from a session that read PR text: unknown repos, script URLs and extra fields are refused or dropped
+        self.assertEqual(sh("upsert", inp='{"repo": "evil", "id": 3}').returncode, 65)
+        bad = sh("upsert", inp='{"repo": "a", "id": 4, "url": "javascript:alert(1)"}')
+        self.assertEqual((bad.returncode, bad.stderr.strip()), (65, "ERROR: state not saved: url must be a bitbucket.org link"))
+        self.assertEqual(sh("upsert", inp='{"repo": "a", "id": 5, "x": "<script>"}').returncode, 0)
+        self.assertNotIn("x", json.loads(state.read_text())["reviewed"][-1])
+        self.assertRegex(sh("now").stdout.strip(), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        self.assertEqual(sh("upsert", "/etc/hostname").returncode, 64)
 
     def test_manual_start_validates_and_forces(self):
         bb = "https://bitbucket.org/acme"
@@ -797,10 +844,16 @@ class Reviews(unittest.TestCase):
         args = open(f"{TMP}/claude-args").read().split("\n")
         self.assertEqual(args[:2], ["-p", "/review-prs api-server #8158 force"])
         self.assertNotIn("--chrome", args)  # opt-in: review.use_chrome
+        self.assertEqual(args[args.index("--permission-mode") + 1], "dontAsk")  # only the allow-list runs
+        self.assertFalse({"Write", "Edit", "mcp__claude-in-chrome", "mcp__plugin_slack_slack"} & set(args))
+        self.assertFalse([a for a in args if a.startswith(("Bash(git", "Bash(jq"))])  # no general shell commands
+        self.assertIn("Read(~/.ssh/**)", args[args.index("--disallowedTools"):args.index("--allowedTools")])
         cfg = json.loads((prs.PR_DIR / "config.json").read_text())
         (prs.PR_DIR / "config.json").write_text(json.dumps({**cfg, "review": {"use_chrome": True}}))
         try:
-            self.assertIn("--chrome", prrun.command("cron", None, None, "x"))
+            cmd = prrun.command("cron", None, None, "x")
+            self.assertIn("--chrome", cmd)
+            self.assertIn("mcp__claude-in-chrome", cmd)  # browser tools come with use_chrome
         finally:
             (prs.PR_DIR / "config.json").write_text(json.dumps(cfg))
         self.assertEqual(args[args.index("-n") + 1], run["session"])

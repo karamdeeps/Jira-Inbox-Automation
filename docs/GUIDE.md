@@ -514,6 +514,7 @@ On the first run it installs the loop into that user's `~/.claude`:
 | `~/.claude/agents/pr-reviewer.md` | `review/pr-reviewer.md` | symlink |
 | `~/.claude/pr-review/bb.sh` | `review/bb.sh` | symlink |
 | `~/.claude/pr-review/writing-rules.md` | `review/writing-rules.md` | symlink |
+| `~/.claude/pr-review/state.sh` | `review/state.sh` | symlink |
 | `~/.claude/pr-review/config.json` | `review/config.example.json` | copy, for you to edit |
 
 Symlinks mean a `git pull` updates the loop. If one of those files already exists (your own
@@ -546,7 +547,8 @@ Config keys (all in `config.json`):
 | `review.comment_signature` | | Appended to every review comment. |
 | `review.reviewer_agent` | `pr-review-toolkit:code-reviewer` | Agent for the review itself, if installed. |
 | `review.workdir` | `~/Projects` if it exists, else home | Folder sessions start in. Keep local clones of the repos under it to let reviews read whole files and fetch PR branches. |
-| `review.use_chrome` | `false` | Adds `--chrome` to each session, for a customised `/review-prs` that reads a web page in Chrome. |
+| `review.use_chrome` | `false` | Adds `--chrome` and the browser tools to each session, for a customised `/review-prs` that reads a web page in a browser. |
+| `review.permission_mode` | `dontAsk` | Claude Code permission mode for review sessions. `dontAsk` runs only the allowed tools listed below. `auto` or `acceptEdits` let the session do more, which a crafted PR could abuse. |
 | `slack_fallback.enabled` | `false` | DM each author their verdicts after a run. |
 | `slack_fallback.dm_user_id` | | Your Slack member id, for authors who cannot be told. |
 | `slack_fallback.author_slack_ids` | | Exact Bitbucket display name to Slack member id. |
@@ -574,8 +576,8 @@ one catch-up review, because cron does not replay ticks missed while the machine
 
 ### How a run works
 - **`prrun.py cron`**: one scheduled sweep. Starts `claude -p "/review-prs"` named
-  `pr-review-<local date>T<time>` (find it with `claude --resume`), with a fixed tool allow-list
-  so it never stops on a prompt, and the Bitbucket token from the credentials file in its
+  `pr-review-<local date>T<time>` (find it with `claude --resume`) in `dontAsk` mode with a fixed
+  tool allow-list, so it never stops on a prompt and anything else is refused, and the Bitbucket token from the credentials file in its
   environment. A lock file stops two reviews running at once; a tick that finds one running is
   skipped.
 - **`prrun.py manual <repo> <pr>`** (the Review button): review one PR now, even if reviewed
@@ -612,7 +614,7 @@ cd ~/tools/jira-inbox
 python3 test_inbox.py
 ```
 
-45 tests, standard `unittest`, no network. They cover:
+46 tests, standard `unittest`, no network. They cover:
 - the inbox rules (direct mentions, every FYI word, per-line scope, questions, own comments);
 - the full HTTP flow against a fake Jira: sweep, JQL, ack / undo, reply, restore, reset, FYI expiry;
 - attachments: inline types, forced download for HTML, refused `file://` redirects;
@@ -625,7 +627,9 @@ python3 test_inbox.py
 - PR reviews: the run record and log written from a fake `claude` stream, the 24 h window and
   de-duplication, manual-start URL validation, the cross-user queue and its permissions, session
   log access, `--chrome` only when configured, the Bitbucket token lookup order, the example config,
-  and `review/bb.sh` against the fake Bitbucket (PRs matched to you by account id).
+  and `review/bb.sh` against the fake Bitbucket (PRs matched to you by account id; unconfigured
+  repos, bad ids and paths outside `/tmp` refused), `review/state.sh` upserts, and the `dontAsk`
+  allow-list review sessions start with.
 
 `test_inbox.py` starts one fake server (`FakeJira`) on a random port that stands in for Jira REST,
 the Slack API (`/slack/...`), classic Papertrail (`/pt/...`), SolarWinds (`/swo/v1/logs`) and
@@ -676,6 +680,19 @@ JIRA_SITE=http://127.0.0.1:9911 INBOX_CREDENTIALS=/tmp/fake-creds INBOX_STATE=/t
 - **Separate attachment key.** Attachment URLs carry a second, read-only key. Those URLs can end up
   in history and copied links, so they do not reveal the POST key.
 - **Tokens stay on the server.** No token reaches the browser.
+- **Who can open the page.** Anyone who can load the page gets the POST key, so access is decided
+  by who can reach the port: loopback on this machine, plus whatever `tailscale serve` exposes to
+  your tailnet. Do not expose the port any other way, and only allow tailnets you control.
+- **PR text is untrusted.** Review sessions read code and comments written by others, so they run
+  in `dontAsk` mode with an allow-list. They cannot run git or other shell commands. They can write
+  files only under `/tmp`, save state only through `state.sh`, and call Bitbucket only through
+  `bb.sh`, which acts only on repos in `bitbucket.repos` and rejects malformed ids and paths. They
+  cannot read `~/.ssh`, `~/.config` (where the credentials file lives), `~/.claude` login and
+  settings files, `.env` files or the inbox's `data/` folder, so a crafted PR cannot get a secret
+  into a posted comment. Browser tools are added only when `review.use_chrome` is on, and Slack only
+  when `slack_fallback.enabled` is. Queued manual reviews are only run for configured repos.
+  `review.auto_approve` lets the loop approve PRs on its own; set it to `false` if a person should
+  approve every PR.
 - **Sanitised HTML.** Jira HTML is sanitised with the vendored DOMPurify 3.2.4.
 - **Content Security Policy.** The page sends a CSP with a per-request script nonce,
   `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'none'` and
@@ -715,6 +732,7 @@ jira-inbox/
   review/pr-reviewer.md the pr-reviewer agent (reviews one PR)
   review/bb.sh          Bitbucket REST helper used by both
   review/writing-rules.md  rules for every comment and DM the loop writes
+  review/state.sh       saves and prints the loop state (sessions cannot write inside ~/.claude)
   review/config.example.json  template for ~/.claude/pr-review/config.json
   static/index.html     single-page app (all UI, CSS and JS)
   static/purify.min.js  vendored DOMPurify 3.2.4

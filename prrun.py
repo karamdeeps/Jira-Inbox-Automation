@@ -30,13 +30,21 @@ TIMEOUT = int(os.environ.get("PR_TIMEOUT", str(90 * 60)))
 KEEP = timedelta(days=5)
 REPO_RX = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,62}$")
 DONE = ("completed", "failed", "killed", "stopped", "error")
-# Pre-approved so an unattended run never stalls on a prompt; everything else goes through auto mode.
-ALLOWED = ["Read", "Write", "Edit", "Grep", "Glob", "Skill", "Task", "Agent",
-           "Bash(~/.claude/pr-review/bb.sh:*)", f"Bash({OWNER_HOME}/.claude/pr-review/bb.sh:*)",
-           "Bash(jq:*)", "Bash(date:*)", "Bash(git fetch:*)", "Bash(git worktree:*)", "Bash(git ls-remote:*)",
-           "mcp__claude-in-chrome", "mcp__plugin_slack_slack", "mcp__claude_ai_Microsoft_365",
-           # browser tools, so a run can close the tabs it opened (review-prs.md, "Close the browser tabs")
-           "mcp__plugin_playwright_playwright", "mcp__playwright",
+# PR text is untrusted, so sessions run in dontAsk mode (review.permission_mode overrides it) and may
+# use only these tools: file writes only under /tmp, state through state.sh, Bitbucket through bb.sh.
+# No general shell commands: a write to ~/.bashrc, `git fetch --upload-pack=...`, or even
+# `date -f <file>` (prints the file's lines) would let a crafted PR run code or read secrets.
+ALLOWED = ["Read", "Grep", "Glob", "Skill", "Task", "Agent", "Edit(//tmp/**)",
+           "Bash(~/.claude/pr-review/state.sh:*)", f"Bash({OWNER_HOME}/.claude/pr-review/state.sh:*)",
+           "Bash(~/.claude/pr-review/bb.sh:*)", f"Bash({OWNER_HOME}/.claude/pr-review/bb.sh:*)"]
+# Never readable, so a crafted PR cannot get a secret into a posted comment.
+DENIED = ["Read(~/.ssh/**)", "Read(~/.config/**)", "Read(~/.aws/**)", "Read(~/.gnupg/**)", "Read(~/.netrc)",
+          "Read(~/.git-credentials)", "Read(~/.bb_env)", "Read(~/.env)", "Read(**/.env)",
+          "Read(~/.claude/.credentials.json)", "Read(~/.claude/settings.json)", "Read(~/.claude/settings.local.json)",
+          f"Read(/{CRED_FILE})", f"Read(/{HERE}/data/**)"]
+SLACK = ["mcp__plugin_slack_slack"]  # only when slack_fallback.enabled
+# Browser tools only when review.use_chrome is on; the run closes the tabs it opens (review-prs.md).
+BROWSER = ["mcp__claude-in-chrome", "mcp__plugin_playwright_playwright", "mcp__playwright",
            "mcp__plugin_chrome-devtools-mcp_chrome-devtools", "mcp__chrome-devtools"]
 
 
@@ -238,9 +246,14 @@ class Session:
 
 def command(trigger, repo, pr, name):
     prompt = f"/review-prs {repo} #{pr} force" if trigger == "manual" else "/review-prs"
-    chrome = ["--chrome"] if (settings().get("review") or {}).get("use_chrome") else []
-    return [CLAUDE, "-p", prompt, "--output-format", "stream-json", "--verbose", *chrome,
-            "-n", name, "--allowedTools", *ALLOWED]
+    cfg = settings()
+    review = cfg.get("review") or {}
+    browser = bool(review.get("use_chrome"))
+    slack = bool((cfg.get("slack_fallback") or {}).get("enabled"))
+    return [CLAUDE, "-p", prompt, "--output-format", "stream-json", "--verbose", *(["--chrome"] if browser else []),
+            "--permission-mode", review.get("permission_mode") or "dontAsk", "-n", name,
+            "--disallowedTools", *DENIED,
+            "--allowedTools", *ALLOWED, *(BROWSER if browser else []), *(SLACK if slack else [])]
 
 
 def reap(p):
@@ -351,7 +364,8 @@ def drain():
             except OSError:
                 pass
         repo, pr = str(req.get("repo", "")), str(req.get("pr", ""))
-        if REPO_RX.match(repo) and pr.isascii() and pr.isdigit():  # the queue is writable by another user: check again
+        # the queue is writable by another user: check again, and only for a configured repo
+        if REPO_RX.match(repo) and repo in config()[0] and pr.isascii() and pr.isdigit():
             rc |= run("manual", repo, int(pr))
     return rc
 

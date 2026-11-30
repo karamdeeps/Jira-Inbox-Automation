@@ -16,6 +16,8 @@
     "_reviewer_agent": "Agent used for the review itself. If that plugin is not installed, pr-reviewer reviews directly against its own rubric.",
     "use_chrome": false,
     "_use_chrome": "true adds --chrome to each session, for a /review-prs you customised to read a web page (for example a chat channel) in Chrome.",
+    "permission_mode": "dontAsk",
+    "_permission_mode": "dontAsk: the session may use only the tools prrun.py allows, which keeps a crafted PR from making it run commands or edit files. Other Claude Code modes (auto, acceptEdits) let it do more.",
     "workdir": "",
     "_workdir": "Folder the sessions start in. Put local clones of the repos under it so reviews can read whole files and fetch PR branches. Empty: ~/Projects if it exists, else your home folder."
   },

@@ -93,20 +93,19 @@ Not read: <files>    (only if coverage was partial)
 
 ## 4. Post
 
-If `auto_post` is true and not DRY_RUN:
+If `auto_post` is true and not DRY_RUN, write the comment with the Write tool to a file directly
+under `/tmp`, then post it. Do not use heredocs or pipes: the session may write files only under
+`/tmp` and runs only the commands its allow-list names.
 
 ```
-~/.claude/pr-review/bb.sh comment <repo> <pr_id> - <<'EOF'
-<markdown>
-EOF
+~/.claude/pr-review/bb.sh comment <repo> <pr_id> /tmp/<repo>-<pr_id>-comment.md
 ```
 
-Then one inline comment per blocker, major and minor, at its line in the head commit:
+Then one inline comment per blocker, major and minor, at its line in the head commit, each from
+its own file (one or two plain sentences: severity, mechanism, fix):
 
 ```
-~/.claude/pr-review/bb.sh inline-comment <repo> <pr_id> <path> <line> - <<'EOF'
-<one line: severity, mechanism, fix>
-EOF
+~/.claude/pr-review/bb.sh inline-comment <repo> <pr_id> <path> <line> /tmp/<repo>-<pr_id>-inline-<n>.md
 ```
 
 If the summary comment fails, return the exact error and do not approve. A failed inline comment

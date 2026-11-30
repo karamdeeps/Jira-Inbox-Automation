@@ -152,7 +152,7 @@ Setup details, config keys, customising the review, and troubleshooting: [guide,
 ## Tests
 
 ```bash
-python3 test_inbox.py        # 45 tests, standard unittest, no network
+python3 test_inbox.py        # 46 tests, standard unittest, no network
 ```
 
 A fake server stands in for Jira, Slack, Papertrail, SolarWinds and Bitbucket. Your real state and credentials are never touched. To click through the UI against the fake, see [guide, Testing](docs/GUIDE.md#testing).
@@ -167,7 +167,7 @@ A fake server stands in for Jira, Slack, Papertrail, SolarWinds and Bitbucket. Y
 | `prs.py` | Reviews chip data; starts or queues manual reviews |
 | `prrun.py` | One headless review session per cron tick or manual review, then exits |
 | `start.sh` | Setup and start: checks requirements, installs the review loop, registers crons, starts and checks the server |
-| `review/` | The PR review loop for Claude Code: `review-prs.md` command, `pr-reviewer.md` agent, `bb.sh` Bitbucket helper, `writing-rules.md`, `config.example.json` |
+| `review/` | The PR review loop for Claude Code: `review-prs.md` command, `pr-reviewer.md` agent, `bb.sh` Bitbucket helper, `state.sh` state helper, `writing-rules.md`, `config.example.json` |
 | `static/index.html` | The whole UI (HTML, CSS, JS; responsive) |
 | `static/purify.min.js` | Vendored DOMPurify 3.2.4 |
 | `test_inbox.py` | Test suite and fake services |
@@ -184,6 +184,9 @@ A fake server stands in for Jira, Slack, Papertrail, SolarWinds and Bitbucket. Y
 - Tokens never reach the browser.
 - Jira HTML is sanitised, and the page has a strict Content Security Policy.
 - Attachments are sandboxed.
+- Anyone who can open the page can act as you, so keep it on loopback or your own tailnet.
+- PR reviews run in Claude Code's `dontAsk` mode with a short tool allow-list, because PR text is
+  written by others.
 
 Full model: [guide, Safety and security model](docs/GUIDE.md#safety-and-security-model).
 

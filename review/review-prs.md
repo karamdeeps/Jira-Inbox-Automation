@@ -1,7 +1,7 @@
 ---
 description: Review the open Bitbucket PRs where you are a reviewer. Comment, approve when clean, optionally DM authors on Slack.
 argument-hint: "[optional: a PR URL or '<repo> #<id>' (add 'force' to review it again), 'since=48h', or 'dry-run']"
-allowed-tools: Bash(~/.claude/pr-review/bb.sh:*), Bash(cat:*), Bash(jq:*), Bash(date:*), Read, Write, Task, Skill
+allowed-tools: Bash(~/.claude/pr-review/bb.sh:*), Bash(~/.claude/pr-review/state.sh:*), Read, Write, Task, Skill
 ---
 
 You orchestrate an unattended review of Bitbucket pull requests. The jira-inbox crontab runs this
@@ -13,9 +13,9 @@ Follow the steps exactly. Never re-review or re-approve unchanged work.
 
 ## 0. Load configuration and state
 
-- Config: !`cat ~/.claude/pr-review/config.json`
-- State:  !`cat ~/.claude/pr-review/state.json 2>/dev/null || echo '{"reviewed": []}'`
-- Now:    !`date -u +%Y-%m-%dT%H:%M:%SZ`
+- Config: !`~/.claude/pr-review/state.sh config`
+- State:  !`~/.claude/pr-review/state.sh show`
+- Now:    !`~/.claude/pr-review/state.sh now`
 
 Parse `$ARGUMENTS`:
 - A Bitbucket PR URL or `<repo> #<id>`: the work-list is just that PR. Go to step 2.
@@ -105,23 +105,31 @@ If the Task tool says agent type `pr-reviewer` is not found, dispatch `general-p
 it exactly."
 
 Large diffs: `bb.sh diff` stops at 200 KB. For bigger PRs dump the full diff to a temporary file
-(`DIFF_MAX_BYTES=99999999 bb.sh diff <repo> <pr> > <file>`) and pass the path, not the content.
-If a local clone of the repo exists under the working folder, the agent may `git fetch` the
-source branch and review in a `git worktree` at the head commit; remove the worktree afterwards.
+(`bb.sh diff-to <repo> <pr> /tmp/<repo>-<pr>.diff`) and pass the path, not the content.
+To read a whole file rather than the diff, the agent uses `bb.sh file <repo> <head_commit> <path>`.
+Review sessions cannot run git or other shell commands.
 
 ## 5. Record state
 
-Update `~/.claude/pr-review/state.json` (create it as `{"reviewed": []}` if missing). For each
-PR a reviewer handled, upsert by `repo` + `id`:
+Write one entry per PR a reviewer handled, as a JSON array, to a file directly under `/tmp` with
+the Write tool, then save it with the state helper. It inserts or replaces each entry by `repo` +
+`id` in `~/.claude/pr-review/state.json`. Do not edit that file with Write or Edit, and do not use
+heredocs or pipes: the session may write files only under `/tmp`, and runs only the commands its
+allow-list names.
 
+`/tmp/pr-state-<run time>.json`:
 ```json
-{"repo": "", "id": 0, "url": "", "last_commit": "", "last_comment_id": 0, "comment_id": 0,
- "verdict": "one line", "counts": {"blocker": 0, "major": 0, "minor": 0, "nit": 0},
- "approved": false, "reviewed_at": "<now, UTC ISO>"}
+[{"repo": "", "id": 0, "url": "", "last_commit": "", "last_comment_id": 0, "comment_id": 0,
+  "verdict": "one line", "counts": {"blocker": 0, "major": 0, "minor": 0, "nit": 0},
+  "approved": false, "reviewed_at": "<now, UTC ISO>"}]
 ```
 
-Record only PRs that succeeded, so failures are retried next run. Write the file even when some
-reviewers failed.
+```
+~/.claude/pr-review/state.sh upsert /tmp/pr-state-<run time>.json
+```
+
+Record only PRs that succeeded, so failures are retried next run. Save the entries even when some
+reviewers failed. If the helper fails, put its exact error in the report.
 
 ## 6. Slack DMs to authors (only if `slack_fallback.enabled`)
 
